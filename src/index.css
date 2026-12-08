@@ -935,6 +935,25 @@ button {
   background: var(--surface-2);
 }
 
+.custom-exercise {
+  width: 100%;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.custom-exercise + .custom-exercise {
+  border-top: 1px solid var(--border);
+}
+
+.custom-exercise-usage {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+.custom-exercise-parts {
+  margin-bottom: 16px;
+}
+
 /* ── 체중 ─────────────────────────────── */
 
 .weight-spark {

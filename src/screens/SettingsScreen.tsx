@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { BackupCard } from '../components/BackupCard'
+import { CustomExercisesCard } from '../components/CustomExercisesCard'
 import { db } from '../db/db'
 import { GOAL_MAX, GOAL_MIN, moveRoutine, REST_MAX, REST_MIN, updateSettings, WEIGHT_STEPS } from '../db/manage'
 import { getSettings, listRoutines } from '../db/repo'
@@ -133,6 +134,8 @@ export function SettingsScreen(props: { onEditRoutine: (routineId?: number) => v
           + 새 루틴
         </button>
       </section>
+
+      <CustomExercisesCard />
 
       <BackupCard lastBackupAt={settings.lastBackupAt} />
 

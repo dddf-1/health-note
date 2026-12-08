@@ -15,6 +15,9 @@ import {
 import {
   addExerciseToWorkout,
   createExercise,
+  deleteCustomExercise,
+  listCustomExercises,
+  updateCustomExercise,
   getRoutineItems,
   moveExerciseInWorkout,
   moveRoutine,
@@ -152,5 +155,40 @@ describe('운동 중 종목 순서·빼기', () => {
     const back = await getWorkoutSets(db, id)
     expect(back).toHaveLength(all.length)
     expect(back.find((s) => s.id === target.id)).toMatchObject({ weightKg: 60, reps: 10, done: true })
+  })
+})
+
+describe('내 종목 고치기·지우기', () => {
+  it('직접 추가한 종목만, 이름·부위를 고치고 같은 이름은 막는다', async () => {
+    const id = await createExercise(db, { name: '힙 쓰러스트', bodyPart: 'other' })
+    await updateCustomExercise(db, id, { name: '  힙  쓰러스트 머신 ', bodyPart: 'legs' })
+    expect(await db.exercises.get(id)).toMatchObject({ name: '힙 쓰러스트 머신', bodyPart: 'legs' })
+    // 자기 이름 그대로는 괜찮다
+    await updateCustomExercise(db, id, { name: '힙쓰러스트 머신', bodyPart: 'legs' })
+    await expect(updateCustomExercise(db, id, { name: '벤치 프레스', bodyPart: 'legs' })).rejects.toThrow('같은 이름')
+    await expect(updateCustomExercise(db, id, { name: ' ', bodyPart: 'legs' })).rejects.toThrow(ValidationError)
+    await expect(updateCustomExercise(db, 1, { name: '새 이름', bodyPart: 'chest' })).rejects.toThrow('직접 추가한')
+  })
+
+  it('쓰인 곳을 세고, 안 쓰인 종목만 지운다', async () => {
+    const unused = await createExercise(db, { name: '안 쓰는 종목', bodyPart: 'abs' })
+    const inRoutine = await createExercise(db, { name: '루틴 종목', bodyPart: 'abs' })
+    const inWorkout = await createExercise(db, { name: '기록 종목', bodyPart: 'abs' })
+    await updateRoutine(db, 1, { name: '가슴·삼두', items: [{ exerciseId: inRoutine, defaultSets: 3 }] })
+    const workoutId = await startWorkout(db, 2)
+    await addExerciseToWorkout(db, workoutId, inWorkout)
+
+    const list = await listCustomExercises(db)
+    expect(list.map((e) => [e.name, e.setCount > 0, e.routineCount])).toEqual([
+      ['기록 종목', true, 0],
+      ['루틴 종목', false, 1],
+      ['안 쓰는 종목', false, 0],
+    ])
+
+    await deleteCustomExercise(db, unused)
+    expect(await db.exercises.get(unused)).toBeUndefined()
+    await expect(deleteCustomExercise(db, inRoutine)).rejects.toThrow('쓰인 종목')
+    await expect(deleteCustomExercise(db, inWorkout)).rejects.toThrow('쓰인 종목')
+    await expect(deleteCustomExercise(db, 1)).rejects.toThrow('직접 추가한')
   })
 })

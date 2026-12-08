@@ -74,22 +74,82 @@ export async function updateExerciseRest(
   await db.exercises.update(exerciseId, { restSeconds: seconds })
 }
 
+/** 종목 이름 다듬기·검사 (앞뒤 공백 제거, 공백 여러 개는 하나로) */
+function cleanExerciseName(raw: string): string {
+  const name = raw.trim().replace(/\s+/g, ' ')
+  if (name.length === 0) throw new ValidationError('종목 이름을 입력해 주세요')
+  if (name.length > EXERCISE_NAME_MAX) {
+    throw new ValidationError(`종목 이름은 ${EXERCISE_NAME_MAX}자까지예요`)
+  }
+  return name
+}
+
+/** 같은 이름(공백 무시)이 있으면 막는다 (exceptId 는 자기 자신) */
+async function assertExerciseNameFree(db: HealthNoteDB, name: string, exceptId?: number): Promise<void> {
+  const key = name.replace(/\s/g, '')
+  const same = await db.exercises.filter((e) => e.id !== exceptId && e.name.replace(/\s/g, '') === key).count()
+  if (same > 0) throw new ValidationError('같은 이름의 종목이 있어요')
+}
+
 /** 직접 종목 추가. 같은 이름(공백 무시)이 있으면 막는다 */
 export async function createExercise(
   db: HealthNoteDB,
   input: { name: string; bodyPart: BodyPart },
 ): Promise<number> {
-  const name = input.name.trim().replace(/\s+/g, ' ')
-  if (name.length === 0) throw new ValidationError('종목 이름을 입력해 주세요')
-  if (name.length > EXERCISE_NAME_MAX) {
-    throw new ValidationError(`종목 이름은 ${EXERCISE_NAME_MAX}자까지예요`)
-  }
+  const name = cleanExerciseName(input.name)
   return db.transaction('rw', db.exercises, async () => {
-    const key = name.replace(/\s/g, '')
-    if ((await db.exercises.filter((e) => e.name.replace(/\s/g, '') === key).count()) > 0) {
-      throw new ValidationError('같은 이름의 종목이 있어요')
-    }
+    await assertExerciseNameFree(db, name)
     return db.exercises.add({ name, bodyPart: input.bodyPart, isCustom: true } as Exercise)
+  })
+}
+
+export interface CustomExercise extends Exercise {
+  /** 이 종목으로 기록한 세트 수 */
+  setCount: number
+  /** 이 종목이 든 루틴 수 */
+  routineCount: number
+}
+
+/** 설정 → 내 종목: 직접 추가한 종목과 쓰인 곳 */
+export async function listCustomExercises(db: HealthNoteDB): Promise<CustomExercise[]> {
+  const custom = (await db.exercises.toArray()).filter((e) => e.isCustom)
+  const result = await Promise.all(
+    custom.map(async (e) => ({
+      ...e,
+      setCount: await db.workoutSets.where('exerciseId').equals(e.id).count(),
+      routineCount: new Set(
+        (await db.routineItems.filter((i) => i.exerciseId === e.id).toArray()).map((i) => i.routineId),
+      ).size,
+    })),
+  )
+  return result.sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+}
+
+/** 직접 추가한 종목 이름·부위 고치기. 지난 기록에도 새 이름으로 보인다 */
+export async function updateCustomExercise(
+  db: HealthNoteDB,
+  exerciseId: number,
+  input: { name: string; bodyPart: BodyPart },
+): Promise<void> {
+  const name = cleanExerciseName(input.name)
+  await db.transaction('rw', db.exercises, async () => {
+    const exercise = await db.exercises.get(exerciseId)
+    if (!exercise?.isCustom) throw new ValidationError('직접 추가한 종목만 고칠 수 있어요')
+    await assertExerciseNameFree(db, name, exerciseId)
+    await db.exercises.update(exerciseId, { name, bodyPart: input.bodyPart })
+  })
+}
+
+/** 직접 추가한 종목 지우기. 기록이나 루틴에 쓰였으면 막는다 (기록이 사라지지 않게) */
+export async function deleteCustomExercise(db: HealthNoteDB, exerciseId: number): Promise<void> {
+  await db.transaction('rw', [db.exercises, db.workoutSets, db.routineItems], async () => {
+    const exercise = await db.exercises.get(exerciseId)
+    if (!exercise?.isCustom) throw new ValidationError('직접 추가한 종목만 지울 수 있어요')
+    const used =
+      (await db.workoutSets.where('exerciseId').equals(exerciseId).count()) > 0 ||
+      (await db.routineItems.filter((i) => i.exerciseId === exerciseId).count()) > 0
+    if (used) throw new ValidationError('기록이나 루틴에 쓰인 종목은 지울 수 없어요')
+    await db.exercises.delete(exerciseId)
   })
 }
 
