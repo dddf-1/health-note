@@ -2,10 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { ShareButton } from '../components/ShareButton'
 import { db } from '../db/db'
+import { getPreviousRoutineWorkout } from '../db/history'
 import { getWorkoutShareText } from '../db/share'
 import { getSettings, getWorkoutSets, MEMO_MAX, updateWorkoutMemo } from '../db/repo'
 import type { WorkoutSummary } from '../db/repo'
 import { DEFAULT_SETTINGS } from '../db/types'
+import { toDisplayWeight } from '../domain/rules'
 import { formatMinutes, formatVolume, formatWeight } from '../lib/format'
 
 /** 2-4 운동 완료 요약 */
@@ -20,7 +22,8 @@ export function SummaryScreen(props: { summary: WorkoutSummary; onDone: () => vo
       db.exercises.toArray(),
     ])
     const routine = workout?.routineId !== undefined ? await db.routines.get(workout.routineId) : undefined
-    return { workout, sets, settings, routine, names: new Map(exercises.map((e) => [e.id, e.name])) }
+    const previous = await getPreviousRoutineWorkout(db, summary.workoutId)
+    return { workout, sets, settings, routine, previous, names: new Map(exercises.map((e) => [e.id, e.name])) }
   }, [summary.workoutId])
 
   const unit = data?.settings.unit ?? DEFAULT_SETTINGS.unit
@@ -30,6 +33,12 @@ export function SummaryScreen(props: { summary: WorkoutSummary; onDone: () => vo
     list.push(s.weightKg === null ? `${s.reps}회` : `${formatWeight(s.weightKg, unit)}×${s.reps}`)
     byExercise.set(s.exerciseId, list)
   }
+
+  const previous = data?.previous
+  const volumeDiff = previous ? summary.totalVolumeKg - previous.volumeKg : 0
+  // 표시 단위로 반올림해서 0이면 같음
+  const volumeDiffText = formatVolume(Math.abs(volumeDiff), unit)
+  const sameVolume = Math.round(toDisplayWeight(Math.abs(volumeDiff), unit)) === 0
 
   const save = async () => {
     if (memo.trim() !== '') await updateWorkoutMemo(db, summary.workoutId, memo)
@@ -58,15 +67,27 @@ export function SummaryScreen(props: { summary: WorkoutSummary; onDone: () => vo
         <div>
           <span className="label">운동 시간</span>
           <strong>{formatMinutes(summary.durationMs)}</strong>
+          {previous && <span className="trend">지난번 {formatMinutes(previous.durationMs)}</span>}
         </div>
         <div>
           <span className="label">총 볼륨</span>
           <strong>{formatVolume(summary.totalVolumeKg, unit)}</strong>
+          {previous && (
+            <span className={`trend ${!sameVolume && volumeDiff > 0 ? 'up' : ''}`}>
+              {sameVolume ? '= 지난번과 같음' : `${volumeDiff > 0 ? '▲' : '▼'} ${volumeDiffText}`}
+            </span>
+          )}
         </div>
         <div>
           <span className="label">세트</span>
           <strong>{summary.doneSetCount}</strong>
         </div>
+        {previous && (
+          <p className="summary-compare muted">
+            기준: 지난번 {data?.routine?.name ?? '같은 루틴'} · {new Date(previous.date).getMonth() + 1}/
+            {new Date(previous.date).getDate()}
+          </p>
+        )}
       </section>
 
       {summary.records.length > 0 && (

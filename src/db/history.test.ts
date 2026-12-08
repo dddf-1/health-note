@@ -4,6 +4,7 @@ import { createDb, type HealthNoteDB } from './db'
 import { discardWorkout, finishWorkout, getWorkoutSets, setDone, startWorkout, updateSetValues } from './repo'
 import {
   getExerciseProgress,
+  getPreviousRoutineWorkout,
   getHomeStats,
   getWeeklyBodyPartSets,
   listExercisesWithHistory,
@@ -142,5 +143,28 @@ describe('종목별 최고 기록', () => {
     const prs = await listPersonalRecords(db)
     const done = await db.workouts.get(a)
     expect(prs.every((p) => p.date === done!.finishedAt)).toBe(true)
+  })
+})
+
+describe('완료 요약: 같은 루틴 지난번', () => {
+  it('같은 루틴의 바로 전 완료 운동 (다른 루틴·나중 운동은 빼고)', async () => {
+    await doWorkout(1, MON - 14 * DAY, 40, 10)
+    const prev = await doWorkout(1, MON - 7 * DAY, 50, 10)
+    await doWorkout(2, MON - 3 * DAY, 80, 10)
+    const now = await doWorkout(1, MON, 55, 10)
+    await doWorkout(1, MON + 2 * DAY, 60, 10)
+
+    const c = await getPreviousRoutineWorkout(db, now)
+    const prevSets = await getWorkoutSets(db, prev)
+    expect(c).toEqual({
+      date: (await db.workouts.get(prev))!.finishedAt,
+      volumeKg: prevSets.length * 50 * 10,
+      durationMs: (prevSets.length + 1) * 60_000,
+    })
+  })
+
+  it('처음 한 루틴이면 null', async () => {
+    const first = await doWorkout(1, MON, 50, 10)
+    expect(await getPreviousRoutineWorkout(db, first)).toBeNull()
   })
 })

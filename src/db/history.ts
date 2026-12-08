@@ -276,3 +276,30 @@ export async function getRecentWeeks(
   const [workouts, settings] = await Promise.all([doneWorkoutsDesc(db), getSettings(db)])
   return { goal: settings.weeklyGoal, weeks: recentWeeks(workouts.map((w) => w.finishedAt ?? w.startedAt), now) }
 }
+
+export interface RoutineComparison {
+  /** 같은 루틴을 지난번에 끝낸 시각 */
+  date: number
+  volumeKg: number
+  durationMs: number
+}
+
+/** 완료 요약: 같은 루틴을 바로 전에 했을 때 (루틴 없이 한 운동이거나 처음이면 null) */
+export async function getPreviousRoutineWorkout(
+  db: HealthNoteDB,
+  workoutId: number,
+): Promise<RoutineComparison | null> {
+  const workout = await db.workouts.get(workoutId)
+  if (!workout || workout.routineId === undefined) return null
+  const before = (
+    await db.workouts.where('routineId').equals(workout.routineId).toArray()
+  ).filter((w) => w.id !== workoutId && w.status === 'done' && w.startedAt < workout.startedAt)
+  if (before.length === 0) return null
+  const prev = before.reduce((a, b) => (b.startedAt > a.startedAt ? b : a))
+  const sets = await db.workoutSets.where('workoutId').equals(prev.id).filter((s) => s.done).toArray()
+  return {
+    date: prev.finishedAt ?? prev.startedAt,
+    volumeKg: totalVolume(sets),
+    durationMs: (prev.finishedAt ?? prev.startedAt) - prev.startedAt,
+  }
+}
