@@ -14,6 +14,8 @@ export interface WorkoutListItem {
   totalVolumeKg: number
   setCount: number
   exerciseNames: string[]
+  /** exerciseNames 와 같은 순서 */
+  exerciseIds: number[]
   memo?: string
 }
 
@@ -54,6 +56,7 @@ export async function listWorkoutHistory(db: HealthNoteDB): Promise<WorkoutListI
       totalVolumeKg: totalVolume(ws),
       setCount: ws.length,
       exerciseNames: order.map((id) => exerciseNames.get(id) ?? '알 수 없는 종목'),
+      exerciseIds: order,
       ...(w.memo ? { memo: w.memo } : {}),
     }
   })
@@ -302,4 +305,23 @@ export async function getPreviousRoutineWorkout(
     volumeKg: totalVolume(sets),
     durationMs: (prev.finishedAt ?? prev.startedAt) - prev.startedAt,
   }
+}
+
+export interface HistoryExerciseOption {
+  exerciseId: number
+  name: string
+  count: number
+}
+
+/** 기록 탭 종목 거르기: 기록에 나온 종목, 많이 한 순 (같으면 이름순) */
+export function historyExerciseOptions(list: ReadonlyArray<WorkoutListItem>): HistoryExerciseOption[] {
+  const byId = new Map<number, HistoryExerciseOption>()
+  for (const w of list) {
+    w.exerciseIds.forEach((id, i) => {
+      const o = byId.get(id) ?? { exerciseId: id, name: w.exerciseNames[i], count: 0 }
+      o.count++
+      byId.set(id, o)
+    })
+  }
+  return [...byId.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ko'))
 }

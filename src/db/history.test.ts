@@ -5,6 +5,7 @@ import { discardWorkout, finishWorkout, getWorkoutSets, setDone, startWorkout, u
 import {
   getExerciseProgress,
   getPreviousRoutineWorkout,
+  historyExerciseOptions,
   getHomeStats,
   getWeeklyBodyPartSets,
   listExercisesWithHistory,
@@ -166,5 +167,22 @@ describe('완료 요약: 같은 루틴 지난번', () => {
   it('처음 한 루틴이면 null', async () => {
     const first = await doWorkout(1, MON, 50, 10)
     expect(await getPreviousRoutineWorkout(db, first)).toBeNull()
+  })
+})
+
+describe('기록 탭 종목 거르기', () => {
+  it('기록에 나온 종목을 많이 한 순으로, 각 운동은 종목 id 를 갖는다', async () => {
+    await doWorkout(1, MON - 7 * DAY, 50, 10)
+    await doWorkout(1, MON - 3 * DAY, 50, 10)
+    await doWorkout(2, MON, 50, 10)
+    const list = await listWorkoutHistory(db)
+    for (const w of list) expect(w.exerciseIds).toHaveLength(w.exerciseNames.length)
+
+    const options = historyExerciseOptions(list)
+    const routine1 = (await db.routineItems.where('routineId').equals(1).toArray()).map((i) => i.exerciseId)
+    expect(options.filter((o) => o.count === 2).map((o) => o.exerciseId).sort()).toEqual([...routine1].sort())
+    expect(options[0].count).toBe(2)
+    expect(options[options.length - 1].count).toBe(1)
+    expect(new Set(options.map((o) => o.exerciseId)).size).toBe(options.length)
   })
 })
