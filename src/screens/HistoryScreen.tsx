@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { MonthCalendar } from '../components/MonthCalendar'
 import { db } from '../db/db'
 import { listWorkoutHistory } from '../db/history'
 import { getSettings } from '../db/repo'
@@ -34,6 +35,7 @@ export function HistoryScreen(props: { onOpen: (workoutId: number) => void }) {
 
   return (
     <>
+      <MonthCalendar workouts={list} onOpen={props.onOpen} />
       {[...months.entries()].map(([month, items]) => (
         <section key={month} className="history-month">
           <h2 className="label">

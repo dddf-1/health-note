@@ -1046,3 +1046,118 @@ button {
 .next-tip .btn {
   flex: none;
 }
+
+/* ── 성장: 부위별 주간 세트 ───────────── */
+
+.part-bars {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part-bars li {
+  display: grid;
+  grid-template-columns: 44px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.part-name {
+  font-size: 0.875rem;
+}
+
+.part-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.part-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.part-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--muted);
+}
+
+.part-num {
+  text-align: right;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 기록: 달력 ───────────────────────── */
+
+.calendar {
+  padding: 8px 10px 12px;
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-head .icon-btn {
+  font-size: 1.5rem;
+}
+
+.calendar-head .icon-btn:disabled {
+  opacity: 0.25;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.calendar-weekday {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.calendar-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  max-height: 44px;
+  margin: 0 auto;
+  width: 100%;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day.done {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.calendar-day.today {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--text);
+}
+
+.calendar-day.done.today {
+  box-shadow: inset 0 0 0 2px var(--text);
+  color: var(--accent-text);
+}

@@ -1,7 +1,8 @@
 // 기록·성장 조회 — 기능 정의서 F-03·F-04·F-14·F-15
 import type { HealthNoteDB } from './db'
-import type { Workout, WorkoutSet } from './types'
-import { bestE1RM, compareTrend, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
+import { BODY_PART_LABELS } from './types'
+import type { BodyPart, Workout, WorkoutSet } from './types'
+import { bestE1RM, compareTrend, startOfWeek, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
 import type { Trend } from '../domain/rules'
 import { getSettings } from './repo'
 
@@ -193,3 +194,38 @@ export async function getHomeStats(db: HealthNoteDB, now = Date.now()): Promise<
   }
   return stats
 }
+
+export interface BodyPartWeek {
+  bodyPart: BodyPart
+  thisWeek: number
+  lastWeek: number
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/** 성장 탭: 부위별 완료 세트 수, 이번 주(월~일)와 지난주. 두 주 모두 0인 부위는 뺀다 */
+export async function getWeeklyBodyPartSets(db: HealthNoteDB, now = Date.now()): Promise<BodyPartWeek[]> {
+  const thisStart = startOfWeek(now)
+  const lastStart = thisStart - WEEK_MS
+  const workouts = (await db.workouts.where('status').equals('done').toArray()).filter((w) => {
+    const t = w.finishedAt ?? w.startedAt
+    return t >= lastStart && t < thisStart + WEEK_MS
+  })
+  const isThisWeek = new Map(workouts.map((w) => [w.id, (w.finishedAt ?? w.startedAt) >= thisStart]))
+  const [sets, exercises] = await Promise.all([
+    db.workoutSets.where('workoutId').anyOf([...isThisWeek.keys()]).filter((s) => s.done).toArray(),
+    db.exercises.toArray(),
+  ])
+  const partOf = new Map(exercises.map((e) => [e.id, e.bodyPart]))
+  const counts = new Map<BodyPart, BodyPartWeek>()
+  for (const s of sets) {
+    const bodyPart = partOf.get(s.exerciseId) ?? 'other'
+    const c = counts.get(bodyPart) ?? { bodyPart, thisWeek: 0, lastWeek: 0 }
+    if (isThisWeek.get(s.workoutId)) c.thisWeek++
+    else c.lastWeek++
+    counts.set(bodyPart, c)
+  }
+  const order = Object.keys(BODY_PART_LABELS)
+  return [...counts.values()].sort((a, b) => order.indexOf(a.bodyPart) - order.indexOf(b.bodyPart))
+}
+

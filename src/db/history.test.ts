@@ -2,7 +2,13 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDb, type HealthNoteDB } from './db'
 import { discardWorkout, finishWorkout, getWorkoutSets, setDone, startWorkout, updateSetValues } from './repo'
-import { getExerciseProgress, getHomeStats, listExercisesWithHistory, listWorkoutHistory } from './history'
+import {
+  getExerciseProgress,
+  getHomeStats,
+  getWeeklyBodyPartSets,
+  listExercisesWithHistory,
+  listWorkoutHistory,
+} from './history'
 
 let db: HealthNoteDB
 const DAY = 24 * 3600_000
@@ -96,3 +102,21 @@ describe('F-03·F-04 홈 요약', () => {
     expect((await getHomeStats(db, MON)).last?.trends).toEqual([])
   })
 })
+
+describe('부위별 주간 세트 수', () => {
+  it('이번 주와 지난주 완료 세트를 부위별로 센다 (그 전 주는 빼고)', async () => {
+    await doWorkout(1, MON - 14 * DAY, 50, 10) // 2주 전: 안 셈
+    await doWorkout(1, MON - 3 * DAY, 50, 10) // 지난주 가슴·삼두
+    await doWorkout(2, MON + DAY, 40, 10) // 이번 주 등·이두
+
+    const weeks = await getWeeklyBodyPartSets(db, MON + 2 * DAY)
+    const by = Object.fromEntries(weeks.map((w) => [w.bodyPart, w]))
+    // 가슴·삼두: 가슴 4+3+3, 삼두 3+3 / 등·이두: 등 3+4+3, 이두 3+3
+    expect(by.chest).toEqual({ bodyPart: 'chest', thisWeek: 0, lastWeek: 10 })
+    expect(by.triceps).toMatchObject({ thisWeek: 0, lastWeek: 6 })
+    expect(by.back).toMatchObject({ thisWeek: 10, lastWeek: 0 })
+    expect(by.biceps).toMatchObject({ thisWeek: 6, lastWeek: 0 })
+    expect(weeks.map((w) => w.bodyPart)).toEqual(['chest', 'back', 'biceps', 'triceps'])
+  })
+})
+

@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { BodyPartWeekCard } from '../components/BodyPartWeekCard'
 import { db } from '../db/db'
 import { getExerciseProgress, listExercisesWithHistory } from '../db/history'
 import type { ProgressPoint } from '../db/history'
@@ -67,6 +68,8 @@ export function ProgressScreen() {
 
   return (
     <>
+      <BodyPartWeekCard />
+
       <section className="card">
         <label className="label" htmlFor="exercise-pick">
           종목
