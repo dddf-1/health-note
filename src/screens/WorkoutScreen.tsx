@@ -92,7 +92,7 @@ export function WorkoutScreen(props: {
 }) {
   const view = useWorkoutView(props.workoutId)
   const elapsed = useElapsed(view?.workout.startedAt)
-  const rest = useRestTimer()
+  const rest = useRestTimer(props.workoutId)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [noteFor, setNoteFor] = useState<number | null>(null)
   /** ⋯ 메뉴를 연 종목 (exerciseOrder) */

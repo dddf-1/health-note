@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { loadRest, saveRest } from '../lib/restStore'
 import { beep } from '../lib/sound'
 
 /** 운동 경과 시간 (1초마다 갱신) */
@@ -25,12 +26,18 @@ export interface RestTimer {
 const FINISHED_HIGHLIGHT_MS = 4000
 
 /** 휴식 타이머 (F-08). 0초가 되면 알림음 + 잠깐 강조 */
-export function useRestTimer(): RestTimer {
-  const [endsAt, setEndsAt] = useState<number | null>(null)
-  const [totalMs, setTotalMs] = useState(0)
+export function useRestTimer(workoutId: number): RestTimer {
+  // 홈에 다녀오거나 앱을 다시 열어도 같은 운동이면 남은 휴식을 이어간다
+  const [saved] = useState(() => loadRest(workoutId))
+  const [endsAt, setEndsAt] = useState<number | null>(saved?.endsAt ?? null)
+  const [totalMs, setTotalMs] = useState(saved?.totalMs ?? 0)
   const [now, setNow] = useState(() => Date.now())
   const [justFinished, setJustFinished] = useState(false)
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    saveRest(endsAt === null ? null : { workoutId, endsAt, totalMs })
+  }, [workoutId, endsAt, totalMs])
 
   useEffect(() => {
     if (endsAt === null) return
@@ -40,6 +47,7 @@ export function useRestTimer(): RestTimer {
         setEndsAt(null)
         setJustFinished(true)
         beep()
+        navigator.vibrate?.([200, 100, 200])
         if (highlightTimer.current) clearTimeout(highlightTimer.current)
         highlightTimer.current = setTimeout(() => setJustFinished(false), FINISHED_HIGHLIGHT_MS)
       } else {
