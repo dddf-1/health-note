@@ -149,6 +149,28 @@ export function weeklyWorkoutDays(finishedAts: ReadonlyArray<number>, now: numbe
   return days.size
 }
 
+/**
+ * 주간 목표 연속 달성: 지난주부터 거슬러 올라가며 목표(운동일 수)를 채운 주가 몇 주 이어졌는지.
+ * 이번 주는 아직 진행 중이라 따로 thisWeekMet 으로 알려준다.
+ */
+export function goalStreak(
+  finishedAts: ReadonlyArray<number>,
+  goal: number,
+  now: number,
+): { previousWeeks: number; thisWeekMet: boolean } {
+  const thisWeekMet = goal > 0 && weeklyWorkoutDays(finishedAts, now) >= goal
+  if (goal <= 0 || finishedAts.length === 0) return { previousWeeks: 0, thisWeekMet }
+  const earliest = Math.min(...finishedAts)
+  let previousWeeks = 0
+  // 지난주의 아무 시점 = 이번 주 월요일 0시 직전
+  let probe = startOfWeek(now) - 1
+  while (probe >= earliest - 7 * 24 * 60 * 60 * 1000 && weeklyWorkoutDays(finishedAts, probe) >= goal) {
+    previousWeeks++
+    probe = startOfWeek(probe) - 1
+  }
+  return { previousWeeks, thisWeekMet }
+}
+
 // ── 오늘의 루틴 추천 ───────────────────────────────────
 
 /**

@@ -120,6 +120,20 @@ export function HomeScreen(props: {
               <span key={i} className={`week-dot ${i < stats.weeklyDays ? 'filled' : ''}`} />
             ))}
           </div>
+          {(() => {
+            const met = stats.weeklyDays >= stats.weeklyGoal
+            const total = stats.streakWeeks + (met ? 1 : 0)
+            if (met && total >= 2) return <p className="streak">🔥 {total}주 연속 목표 달성</p>
+            if (!met && stats.streakWeeks >= 1) {
+              return (
+                <p className="streak">
+                  🔥 {stats.streakWeeks}주 연속 달성 중 · 이번 주 {stats.weeklyGoal - stats.weeklyDays}회 더 하면{' '}
+                  {stats.streakWeeks + 1}주
+                </p>
+              )
+            }
+            return null
+          })()}
           {stats.last ? (
             <>
               <p className="label">

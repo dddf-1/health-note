@@ -6,6 +6,7 @@ import {
   clampReps,
   compareTrend,
   estimate1RM,
+  goalStreak,
   fromDisplayWeight,
   isPersonalRecord,
   isStaleActive,
@@ -216,5 +217,24 @@ describe('원판 계산', () => {
   })
   it('lb: 225lb → 한쪽 45×2', () => {
     expect(platesPerSide(225, 45, 'lb')).toEqual({ perSide: [45, 45], remainder: 0 })
+  })
+})
+
+describe('주간 목표 연속 달성', () => {
+  const DAY = 24 * 3600_000
+  const MON = new Date(2026, 10, 23, 10).getTime() // 월요일
+  const week = (offsetWeeks: number, days: number) =>
+    Array.from({ length: days }, (_, i) => MON + offsetWeeks * 7 * DAY + i * DAY)
+
+  it('지난주부터 이어진 달성 주 수와 이번 주 달성 여부', () => {
+    const t = [...week(-3, 3), ...week(-2, 3), ...week(-1, 4), ...week(0, 1)]
+    expect(goalStreak(t, 3, MON + 2 * DAY)).toEqual({ previousWeeks: 3, thisWeekMet: false })
+  })
+  it('중간에 못 채운 주가 있으면 거기서 끊긴다', () => {
+    const t = [...week(-3, 3), ...week(-2, 2), ...week(-1, 3), ...week(0, 3)]
+    expect(goalStreak(t, 3, MON + 5 * DAY)).toEqual({ previousWeeks: 1, thisWeekMet: true })
+  })
+  it('기록이 없으면 0', () => {
+    expect(goalStreak([], 3, MON)).toEqual({ previousWeeks: 0, thisWeekMet: false })
   })
 })

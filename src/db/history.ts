@@ -2,7 +2,7 @@
 import type { HealthNoteDB } from './db'
 import { BODY_PART_LABELS } from './types'
 import type { BodyPart, Workout, WorkoutSet } from './types'
-import { bestE1RM, compareTrend, estimate1RM, startOfWeek, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
+import { bestE1RM, compareTrend, estimate1RM, goalStreak, startOfWeek, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
 import type { Trend } from '../domain/rules'
 import { getSettings } from './repo'
 
@@ -142,6 +142,8 @@ export interface ExerciseTrend {
 export interface HomeStats {
   weeklyDays: number
   weeklyGoal: number
+  /** 지난주까지 목표를 연속으로 채운 주 수 (이번 주 제외) */
+  streakWeeks: number
   last?: {
     workoutId: number
     routineName: string
@@ -154,12 +156,11 @@ export interface HomeStats {
 /** F-03·F-04 홈: 이번 주 운동일과 지난 운동 vs 그 전 */
 export async function getHomeStats(db: HealthNoteDB, now = Date.now()): Promise<HomeStats> {
   const [workouts, settings] = await Promise.all([doneWorkoutsDesc(db), getSettings(db)])
+  const doneAts = workouts.map((w) => w.finishedAt ?? w.startedAt)
   const stats: HomeStats = {
-    weeklyDays: weeklyWorkoutDays(
-      workouts.map((w) => w.finishedAt ?? w.startedAt),
-      now,
-    ),
+    weeklyDays: weeklyWorkoutDays(doneAts, now),
     weeklyGoal: settings.weeklyGoal,
+    streakWeeks: goalStreak(doneAts, settings.weeklyGoal, now).previousWeeks,
   }
   const last = workouts[0]
   if (!last) return stats
