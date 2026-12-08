@@ -12,6 +12,7 @@ import {
   nextRoutineId,
   stepReps,
   stepWeight,
+  suggestNextWeight,
   toDisplayWeight,
   topSetWeight,
   totalVolume,
@@ -157,5 +158,43 @@ describe('12시간 지난 진행 중 운동 (F-10)', () => {
     const start = 0
     expect(isStaleActive(start, 12 * 3600_000)).toBe(false)
     expect(isStaleActive(start, 12 * 3600_000 + 1)).toBe(true)
+  })
+})
+
+describe('다음 무게 추천', () => {
+  const sets = (...v: Array<[number | null, number | null]>) =>
+    v.map(([weightKg, reps], i) => ({ setNumber: i + 1, weightKg, reps }))
+
+  it('모든 세트가 첫 세트 횟수를 채웠으면 증감 단위만큼 올린다', () => {
+    expect(suggestNextWeight(sets([60, 8], [60, 8], [60, 8]), 2.5, 'kg')).toEqual({
+      kind: 'up',
+      fromKg: 60,
+      weightKg: 62.5,
+      targetReps: 8,
+    })
+  })
+
+  it('한 세트라도 못 채웠으면 같은 무게', () => {
+    expect(suggestNextWeight(sets([60, 8], [60, 8], [60, 6]), 2.5, 'kg')).toEqual({
+      kind: 'keep',
+      weightKg: 60,
+      targetReps: 8,
+    })
+  })
+
+  it('워밍업처럼 가벼운 세트는 빼고 가장 무거운 무게만 본다', () => {
+    expect(suggestNextWeight(sets([40, 12], [60, 8], [60, 8]), 2.5, 'kg')?.kind).toBe('up')
+  })
+
+  it('lb 는 lb 단위로 올린다', () => {
+    const s = suggestNextWeight(sets([45.359237, 5]), 5, 'lb')
+    expect(s?.kind).toBe('up')
+    expect(s && s.weightKg / 0.45359237).toBeCloseTo(105)
+  })
+
+  it('맨몸(무게 없음)·기록 없음은 추천 안 함, 최대 무게면 유지', () => {
+    expect(suggestNextWeight(sets([null, 10], [0, 10]), 2.5, 'kg')).toBeNull()
+    expect(suggestNextWeight([], 2.5, 'kg')).toBeNull()
+    expect(suggestNextWeight(sets([500, 1]), 2.5, 'kg')?.kind).toBe('keep')
   })
 })

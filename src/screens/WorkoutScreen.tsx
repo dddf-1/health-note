@@ -24,7 +24,8 @@ import type { WorkoutSummary } from '../db/repo'
 import type { WorkoutSet } from '../db/types'
 import { DEFAULT_SETTINGS } from '../db/types'
 import { useElapsed, useRestTimer, useWakeLock } from '../hooks/timers'
-import { formatClock, formatPreviousSummary } from '../lib/format'
+import { suggestNextWeight } from '../domain/rules'
+import { formatClock, formatPreviousSummary, formatWeight } from '../lib/format'
 import { unlockAudio } from '../lib/sound'
 
 const TOAST_MS = 3000
@@ -134,6 +135,16 @@ export function WorkoutScreen(props: {
     })
   }
 
+  /** 추천 무게를 체크 안 한 세트에 넣는다 (되돌리기 가능) */
+  const applyWeight = async (open: WorkoutSet[], weightKg: number) => {
+    const before = open.map((s) => ({ id: s.id, weightKg: s.weightKg }))
+    for (const s of open) await updateSetValues(db, s.id, { weightKg })
+    showToast(`${formatWeight(weightKg, unit)}${unit}로 바꿨어요`, () => {
+      for (const b of before) void updateSetValues(db, b.id, { weightKg: b.weightKg })
+      setToast(null)
+    })
+  }
+
   const finish = async () => {
     setDialog(null)
     const result = await finishWorkout(db, workout.id)
@@ -172,6 +183,38 @@ export function WorkoutScreen(props: {
           <section key={group[0].exerciseOrder} className="card exercise-card">
             <h2 className="exercise-name">{exerciseNames.get(exerciseId) ?? '알 수 없는 종목'}</h2>
             <p className="exercise-prev">{formatPreviousSummary(prev, unit)}</p>
+            {(() => {
+              const tip = suggestNextWeight(prev, settings.weightStep, unit)
+              if (!tip) return null
+              const w = (kg: number) => `${formatWeight(kg, unit)}${unit}`
+              if (tip.kind === 'keep') {
+                return (
+                  <p className="next-tip">
+                    지난번 {w(tip.weightKg)}에서 {tip.targetReps}회를 다 못 채웠어요 · 같은 무게로
+                  </p>
+                )
+              }
+              const open = group.filter((s) => !s.done)
+              const applied = open.length === 0 || open.every((s) => s.weightKg === tip.weightKg)
+              return (
+                <div className="next-tip up">
+                  {applied ? (
+                    <span>
+                      ✓ <b>{w(tip.weightKg)}</b> 도전 중 (지난번 {w(tip.fromKg)} 다 채움)
+                    </span>
+                  ) : (
+                    <span>
+                      💡 지난번 {w(tip.fromKg)} × {tip.targetReps}회 다 채웠어요 → <b>{w(tip.weightKg)}</b> 도전?
+                    </span>
+                  )}
+                  {!applied && (
+                    <button type="button" className="btn btn-small btn-primary" onClick={() => void applyWeight(open, tip.weightKg)}>
+                      적용
+                    </button>
+                  )}
+                </div>
+              )
+            })()}
             <div className="set-head" aria-hidden="true">
               <span>세트</span>
               <span>지난</span>

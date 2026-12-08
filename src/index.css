@@ -1019,3 +1019,30 @@ button {
   margin: 0;
   font-size: 0.9375rem;
 }
+
+/* 다음 무게 추천: 올릴 때만 그린 옅게 (The One Green Rule) */
+.next-tip {
+  margin: -2px 6px 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.next-tip.up {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.next-tip.up b {
+  color: var(--accent);
+}
+
+.next-tip .btn {
+  flex: none;
+}

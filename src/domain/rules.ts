@@ -170,3 +170,34 @@ export function nextRoutineId(
 export function isStaleActive(startedAt: number, now: number): boolean {
   return now - startedAt > STALE_ACTIVE_MS
 }
+
+// ── 다음 무게 추천 ─────────────────────────────────────
+
+export type NextWeightSuggestion =
+  | { kind: 'up'; fromKg: number; weightKg: number; targetReps: number }
+  | { kind: 'keep'; weightKg: number; targetReps: number }
+
+/**
+ * 지난번 기록으로 이번 무게를 추천한다.
+ * 지난번 가장 무거운 무게의 첫 세트 횟수를 목표로 보고,
+ * 그 무게의 세트가 모두 목표를 채웠으면 증감 단위만큼 올리고, 아니면 같은 무게로.
+ * 무게 없이 한 종목(맨몸)이나 지난 기록이 없으면 null.
+ */
+export function suggestNextWeight(
+  previousSets: ReadonlyArray<SetValue & { setNumber: number }>,
+  step: number,
+  unit: WeightUnit,
+): NextWeightSuggestion | null {
+  const valid = previousSets
+    .filter((s): s is { setNumber: number; weightKg: number; reps: number } => s.weightKg !== null && s.weightKg > 0 && s.reps !== null)
+    .sort((a, b) => a.setNumber - b.setNumber)
+  if (valid.length === 0) return null
+  const top = Math.max(...valid.map((s) => s.weightKg))
+  const topSets = valid.filter((s) => s.weightKg === top)
+  const targetReps = topSets[0].reps
+  if (topSets.every((s) => s.reps >= targetReps)) {
+    const next = stepWeight(top, 1, step, unit)
+    if (next > top) return { kind: 'up', fromKg: top, weightKg: next, targetReps }
+  }
+  return { kind: 'keep', weightKg: top, targetReps }
+}
