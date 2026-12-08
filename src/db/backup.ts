@@ -3,7 +3,7 @@ import type { HealthNoteDB } from './db'
 import { BODY_PART_LABELS, DEFAULT_SETTINGS } from './types'
 import type { BodyPart, Exercise, Routine, RoutineItem, Settings, Workout, WorkoutSet } from './types'
 import { MEMO_MAX, ROUTINE_NAME_MAX, ROUTINE_SETS_MAX, ROUTINE_SETS_MIN, ValidationError } from './repo'
-import { DEFAULT_STEP, EXERCISE_NAME_MAX, GOAL_MAX, GOAL_MIN, REST_MAX, REST_MIN, WEIGHT_STEPS } from './manage'
+import { DEFAULT_STEP, EXERCISE_NAME_MAX, EXERCISE_NOTE_MAX, GOAL_MAX, GOAL_MIN, REST_MAX, REST_MIN, WEIGHT_STEPS } from './manage'
 import { MAX_REPS, MAX_WEIGHT } from '../domain/rules'
 
 export const BACKUP_APP = 'health-note'
@@ -88,7 +88,11 @@ function cleanTable<T extends { id: number }>(list: unknown, what: string, clean
 function cleanExercise(r: Rec): Exercise | null {
   if (!isId(r.id) || !isName(r.name, EXERCISE_NAME_MAX) || !isBodyPart(r.bodyPart)) return null
   if (typeof r.isCustom !== 'boolean') return null
-  return { id: r.id, name: r.name, bodyPart: r.bodyPart, isCustom: r.isCustom }
+  const note = optional(r.note, (v): v is string => typeof v === 'string' && v.length <= EXERCISE_NOTE_MAX)
+  if (!note.ok) return null
+  const exercise: Exercise = { id: r.id, name: r.name, bodyPart: r.bodyPart, isCustom: r.isCustom }
+  if (note.value) exercise.note = note.value
+  return exercise
 }
 
 function cleanRoutine(r: Rec): Routine | null {

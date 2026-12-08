@@ -54,6 +54,13 @@ export async function updateSettings(
 // ── F-16 종목 ─────────────────────────────────────────
 
 export const EXERCISE_NAME_MAX = 20
+export const EXERCISE_NOTE_MAX = 100
+
+/** 종목 메모 저장 (최대 100자, 비우면 삭제) */
+export async function updateExerciseNote(db: HealthNoteDB, exerciseId: number, note: string): Promise<void> {
+  const trimmed = note.trim().replace(/\s+/g, ' ').slice(0, EXERCISE_NOTE_MAX)
+  await db.exercises.update(exerciseId, { note: trimmed === '' ? undefined : trimmed })
+}
 
 /** 직접 종목 추가. 같은 이름(공백 무시)이 있으면 막는다 */
 export async function createExercise(

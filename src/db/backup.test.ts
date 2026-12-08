@@ -10,7 +10,7 @@ import {
   updateWorkoutMemo,
   ValidationError,
 } from './repo'
-import { updateSettings } from './manage'
+import { updateExerciseNote, updateSettings } from './manage'
 import { BACKUP_MAX_CHARS, csvCell, exportBackup, exportSetsCsv, importBackup, parseBackup } from './backup'
 
 let db: HealthNoteDB
@@ -174,5 +174,22 @@ describe('F-19 CSV 내보내기', () => {
     expect(csvCell('\rx')).toBe(`"'\rx"`)
     expect(csvCell(-5)).toBe('-5')
     expect(csvCell('벤치프레스')).toBe('벤치프레스')
+  })
+})
+
+describe('종목 메모', () => {
+  it('저장·지우기, 백업으로 옮겨진다', async () => {
+    await updateExerciseNote(db, 1, '  의자   4칸 ')
+    expect((await db.exercises.get(1))?.note).toBe('의자 4칸')
+    await importBackup(other, parseBackup(JSON.stringify(await exportBackup(db))))
+    expect((await other.exercises.get(1))?.note).toBe('의자 4칸')
+    await updateExerciseNote(db, 1, '   ')
+    expect((await db.exercises.get(1))?.note).toBeUndefined()
+  })
+
+  it('너무 긴 메모가 든 백업 파일은 거절', async () => {
+    const data = await exportBackup(db)
+    ;(data.data.exercises[0] as { note?: string }).note = 'x'.repeat(101)
+    expect(() => parseBackup(JSON.stringify(data))).toThrow(ValidationError)
   })
 })

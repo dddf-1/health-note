@@ -30,6 +30,8 @@ export interface Exercise {
   bodyPart: BodyPart
   /** 사용자가 직접 추가한 종목인지 */
   isCustom: boolean
+  /** 종목 메모 (예: 의자 4칸, 그립 넓게). 운동 화면에 늘 보인다 */
+  note?: string
 }
 
 /** 루틴 (Routine) — order 는 "오늘의 루틴 추천"(F-02) 순환 순서 */

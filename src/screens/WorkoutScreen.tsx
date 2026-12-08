@@ -2,11 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { SetRow } from '../components/SetRow'
+import { NoteSheet } from '../components/NoteSheet'
 import { PlateSheet } from '../components/PlateSheet'
 import { RestTimerBar } from '../components/RestTimerBar'
 import { Sheet, Toast } from '../components/Sheet'
 import { db } from '../db/db'
-import { addExerciseToWorkout } from '../db/manage'
+import { addExerciseToWorkout, updateExerciseNote } from '../db/manage'
 import {
   addSet,
   deleteSet,
@@ -60,6 +61,7 @@ function useWorkoutView(workoutId: number) {
       settings,
       routine,
       exerciseNames: new Map(exercises.map((e) => [e.id, e.name])),
+      exerciseNotes: new Map(exercises.map((e) => [e.id, e.note ?? ''])),
       previous,
       prIds,
     }
@@ -86,6 +88,7 @@ export function WorkoutScreen(props: {
   const elapsed = useElapsed(view?.workout.startedAt)
   const rest = useRestTimer()
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [noteFor, setNoteFor] = useState<number | null>(null)
   const [plate, setPlate] = useState<{ exerciseId: number; weightKg: number } | null>(null)
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -112,7 +115,7 @@ export function WorkoutScreen(props: {
 
   if (!view) return <main className="app">불러오는 중…</main>
 
-  const { workout, sets, settings, routine, exerciseNames, previous, prIds } = view
+  const { workout, sets, settings, routine, exerciseNames, exerciseNotes, previous, prIds } = view
   const unit = settings.unit ?? DEFAULT_SETTINGS.unit
   const restSeconds = routine?.restSeconds ?? settings.restSeconds
   const uncheckedCount = sets.filter((s) => !s.done).length
@@ -185,6 +188,11 @@ export function WorkoutScreen(props: {
           <section key={group[0].exerciseOrder} className="card exercise-card">
             <div className="exercise-head">
               <h2 className="exercise-name">{exerciseNames.get(exerciseId) ?? '알 수 없는 종목'}</h2>
+              {!exerciseNotes.get(exerciseId) && (
+                <button type="button" className="btn btn-small plate-btn" onClick={() => setNoteFor(exerciseId)}>
+                  메모
+                </button>
+              )}
               {(() => {
                 // 다음에 할 세트(없으면 마지막 세트)의 무게로 원판 계산
                 const target = group.find((s) => !s.done && s.weightKg) ?? [...group].reverse().find((s) => s.weightKg)
@@ -201,6 +209,11 @@ export function WorkoutScreen(props: {
                 )
               })()}
             </div>
+            {exerciseNotes.get(exerciseId) && (
+              <button type="button" className="exercise-note" onClick={() => setNoteFor(exerciseId)}>
+                📌 {exerciseNotes.get(exerciseId)}
+              </button>
+            )}
             <p className="exercise-prev">{formatPreviousSummary(prev, unit)}</p>
             {(() => {
               const tip = suggestNextWeight(prev, settings.weightStep, unit)
@@ -278,6 +291,17 @@ export function WorkoutScreen(props: {
         <RestTimerBar timer={rest} />
       </div>
 
+      {noteFor !== null && (
+        <NoteSheet
+          exerciseName={exerciseNames.get(noteFor) ?? ''}
+          note={exerciseNotes.get(noteFor) ?? ''}
+          onClose={() => setNoteFor(null)}
+          onSave={(note) => {
+            setNoteFor(null)
+            void updateExerciseNote(db, noteFor, note)
+          }}
+        />
+      )}
       {plate && (
         <PlateSheet
           exerciseName={exerciseNames.get(plate.exerciseId) ?? ''}
