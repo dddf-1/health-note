@@ -218,7 +218,15 @@ export async function importBackup(db: HealthNoteDB, backup: Backup): Promise<vo
     await db.workouts.bulkAdd(data.workouts)
     await db.workoutSets.bulkAdd(data.workoutSets)
     const settings = data.settings.find((s) => s.id === 'app')
-    await db.settings.put({ ...DEFAULT_SETTINGS, ...settings, id: 'app' })
+    // 백업 파일은 "마지막 백업 시각"을 적기 전에 만들어져서 그 시각이 없다.
+    // 복원한 데이터는 이 파일에 그대로 있으니, 파일을 만든 시각을 마지막 백업으로 본다.
+    const backedUpAt = Math.max(backup.exportedAt, settings?.lastBackupAt ?? 0)
+    await db.settings.put({
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      id: 'app',
+      ...(backedUpAt > 0 ? { lastBackupAt: backedUpAt } : {}),
+    })
   })
 }
 

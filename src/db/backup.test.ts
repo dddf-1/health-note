@@ -50,6 +50,14 @@ describe('F-19 백업·복원', () => {
     expect((await other.settings.get('app'))?.unit).toBe('lb')
   })
 
+  it('복원하면 백업 파일을 만든 시각이 마지막 백업이 된다', async () => {
+    await oneWorkout()
+    const exportedAt = new Date(2026, 10, 27, 9).getTime()
+    const text = JSON.stringify(await exportBackup(db, exportedAt)) // 파일 안 설정엔 lastBackupAt 없음
+    await importBackup(other, parseBackup(text))
+    expect((await other.settings.get('app'))?.lastBackupAt).toBe(exportedAt)
+  })
+
   it('복원하면 기존 데이터는 백업 내용으로 바뀐다', async () => {
     const backup = await exportBackup(db) // 운동 0회
     await oneWorkout()
