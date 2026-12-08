@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일']
 
-/** 기록 탭 달력: 운동한 날에 그린 점, 누르면 그날 운동 상세 (월요일 시작) */
+/** F-18 기록 탭 달력: 운동한 날에 그린 점, 누르면 그날 운동 상세 (월요일 시작) */
 export function MonthCalendar(props: {
   workouts: ReadonlyArray<{ workoutId: number; startedAt: number }>
   onOpen: (workoutId: number) => void

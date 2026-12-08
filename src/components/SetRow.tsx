@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import type { SetValue, WeightUnit, WorkoutSet } from '../db/types'
 import { clampDisplayWeight, clampReps, fromDisplayWeight } from '../domain/rules'
 import { formatSet, formatWeight } from '../lib/format'
+import { createHoldRepeat } from '../lib/holdRepeat'
 
 type Field = 'weight' | 'reps'
 
@@ -19,6 +20,30 @@ export interface SetRowProps {
   onStep: (field: Field, direction: 1 | -1) => void
   onToggle: () => void
   onDelete: () => void
+}
+
+/** +/− 버튼: 한 번 누르면 한 칸, 길게 누르면 계속 (F-06) */
+function StepButton(props: { label: string; text: string; onStep: () => void }) {
+  const [hold] = useState(createHoldRepeat)
+  useEffect(() => hold.release, [hold])
+  return (
+    <button
+      type="button"
+      className="step-btn"
+      aria-label={props.label}
+      onPointerDown={(e) => {
+        if (e.button === 0) hold.press(e.clientX, e.clientY, props.onStep)
+      }}
+      onPointerMove={(e) => hold.move(e.clientX, e.clientY)}
+      onPointerUp={hold.release}
+      onPointerLeave={hold.release}
+      onPointerCancel={hold.release}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => hold.click(props.onStep)}
+    >
+      {props.text}
+    </button>
+  )
 }
 
 /** 2-1 ③ 세트 행: 지난 기록 · kg [−][+] · 회 [−][+] · ✓, 왼쪽으로 밀면 삭제 */
@@ -93,9 +118,7 @@ export function SetRow(props: SetRowProps) {
     const plus = () => props.onStep(kind, 1)
     return (
       <div className="stepper">
-        <button type="button" className="step-btn" aria-label={`${label} 줄이기`} onClick={minus}>
-          −
-        </button>
+        <StepButton label={`${label} 줄이기`} text="−" onStep={minus} />
         {editing === kind ? (
           <input
             className="step-input"
@@ -119,9 +142,7 @@ export function SetRow(props: SetRowProps) {
             {value === '' ? '–' : value}
           </button>
         )}
-        <button type="button" className="step-btn" aria-label={`${label} 늘리기`} onClick={plus}>
-          +
-        </button>
+        <StepButton label={`${label} 늘리기`} text="+" onStep={plus} />
       </div>
     )
   }
