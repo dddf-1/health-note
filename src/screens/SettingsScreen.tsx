@@ -5,6 +5,7 @@ import { db } from '../db/db'
 import { GOAL_MAX, GOAL_MIN, moveRoutine, REST_MAX, REST_MIN, updateSettings, WEIGHT_STEPS } from '../db/manage'
 import { getSettings, listRoutines } from '../db/repo'
 import type { Settings, WeightUnit } from '../db/types'
+import { formatRest } from '../lib/format'
 import { usePersistentStorage } from '../hooks/timers'
 
 /** 홈 화면에 추가해서 실행 중인지 (아이폰 Safari 는 navigator.standalone) */
@@ -19,9 +20,6 @@ const PERSIST_LABEL = {
   'not-granted': '일반 보관 (홈 화면 설치 권장)',
   unsupported: '이 브라우저는 지원 안 함',
 } as const
-
-const restLabel = (s: number) =>
-  s < 60 ? `${s}초` : s % 60 === 0 ? `${s / 60}분` : `${Math.floor(s / 60)}분 ${s % 60}초`
 
 function Stepper(props: {
   label: string
@@ -90,7 +88,7 @@ export function SettingsScreen(props: { onEditRoutine: (routineId?: number) => v
         </div>
         <Stepper
           label="기본 휴식"
-          value={restLabel(restSeconds)}
+          value={formatRest(restSeconds)}
           onMinus={restSeconds > REST_MIN ? () => save({ restSeconds: Math.max(REST_MIN, restSeconds - 15) }) : undefined}
           onPlus={restSeconds < REST_MAX ? () => save({ restSeconds: Math.min(REST_MAX, restSeconds + 15) }) : undefined}
         />

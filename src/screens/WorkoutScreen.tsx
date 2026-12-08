@@ -5,6 +5,7 @@ import { SetRow } from '../components/SetRow'
 import { HistorySheet } from '../components/HistorySheet'
 import { NoteSheet } from '../components/NoteSheet'
 import { PlateSheet } from '../components/PlateSheet'
+import { RestSheet } from '../components/RestSheet'
 import { RestTimerBar } from '../components/RestTimerBar'
 import { Sheet, Toast } from '../components/Sheet'
 import { db } from '../db/db'
@@ -12,6 +13,7 @@ import {
   addExerciseToWorkout,
   moveExerciseInWorkout,
   removeExerciseFromWorkout,
+  updateExerciseRest,
   restoreExerciseSets,
   updateExerciseNote,
 } from '../db/manage'
@@ -33,8 +35,8 @@ import type { WorkoutSummary } from '../db/repo'
 import type { WorkoutSet } from '../db/types'
 import { DEFAULT_SETTINGS } from '../db/types'
 import { useElapsed, useRestTimer, useWakeLock } from '../hooks/timers'
-import { suggestNextWeight } from '../domain/rules'
-import { formatClock, formatPreviousSummary, formatWeight } from '../lib/format'
+import { restSecondsFor, suggestNextWeight } from '../domain/rules'
+import { formatClock, formatPreviousSummary, formatRest, formatWeight } from '../lib/format'
 import { unlockAudio } from '../lib/sound'
 
 const TOAST_MS = 3000
@@ -69,6 +71,7 @@ function useWorkoutView(workoutId: number) {
       routine,
       exerciseNames: new Map(exercises.map((e) => [e.id, e.name])),
       exerciseNotes: new Map(exercises.map((e) => [e.id, e.note ?? ''])),
+      exerciseRests: new Map(exercises.map((e) => [e.id, e.restSeconds])),
       previous,
       prIds,
     }
@@ -97,6 +100,7 @@ export function WorkoutScreen(props: {
   const [dialog, setDialog] = useState<Dialog>(null)
   const [noteFor, setNoteFor] = useState<number | null>(null)
   const [historyFor, setHistoryFor] = useState<number | null>(null)
+  const [restFor, setRestFor] = useState<number | null>(null)
   /** ⋯ 메뉴를 연 종목 (exerciseOrder) */
   const [menuFor, setMenuFor] = useState<number | null>(null)
   const [plate, setPlate] = useState<{ exerciseId: number; weightKg: number } | null>(null)
@@ -125,9 +129,10 @@ export function WorkoutScreen(props: {
 
   if (!view) return <main className="app">불러오는 중…</main>
 
-  const { workout, sets, settings, routine, exerciseNames, exerciseNotes, previous, prIds } = view
+  const { workout, sets, settings, routine, exerciseNames, exerciseNotes, exerciseRests, previous, prIds } = view
   const unit = settings.unit ?? DEFAULT_SETTINGS.unit
-  const restSeconds = routine?.restSeconds ?? settings.restSeconds
+  /** 종목에 따로 정한 휴식이 없을 때 쓰는 값 */
+  const defaultRest = restSecondsFor(undefined, routine?.restSeconds, settings.restSeconds)
   const uncheckedCount = sets.filter((s) => !s.done).length
 
   const toggle = async (set: WorkoutSet) => {
@@ -137,7 +142,7 @@ export function WorkoutScreen(props: {
     }
     unlockAudio() // 버튼을 누른 순간에 소리를 켜 둬야 0초 알림음이 난다
     const { isPR } = await setDone(db, set.id, true)
-    rest.start(restSeconds)
+    rest.start(restSecondsFor(exerciseRests.get(set.exerciseId), routine?.restSeconds, settings.restSeconds))
     if (isPR) showToast('🏆 최고 기록 갱신!')
   }
 
@@ -327,6 +332,13 @@ export function WorkoutScreen(props: {
                   },
                 },
                 {
+                  label: `휴식 시간 · ${formatRest(exerciseRests.get(exerciseId) ?? defaultRest)}${exerciseRests.get(exerciseId) === undefined ? ' (기본)' : ''}`,
+                  onClick: () => {
+                    close()
+                    setRestFor(exerciseId)
+                  },
+                },
+                {
                   label: exerciseNotes.get(exerciseId) ? '메모 고치기' : '메모 쓰기',
                   onClick: () => {
                     close()
@@ -357,6 +369,18 @@ export function WorkoutScreen(props: {
             />
           )
         })()}
+      {restFor !== null && (
+        <RestSheet
+          exerciseName={exerciseNames.get(restFor) ?? ''}
+          seconds={exerciseRests.get(restFor)}
+          fallbackSeconds={defaultRest}
+          onClose={() => setRestFor(null)}
+          onSave={(seconds) => {
+            setRestFor(null)
+            void updateExerciseRest(db, restFor, seconds)
+          }}
+        />
+      )}
       {historyFor !== null && (
         <HistorySheet
           exerciseId={historyFor}

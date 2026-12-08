@@ -10,7 +10,7 @@ import {
   updateWorkoutMemo,
   ValidationError,
 } from './repo'
-import { updateExerciseNote, updateSettings } from './manage'
+import { updateExerciseNote, updateExerciseRest, updateSettings } from './manage'
 import { saveBodyWeight } from './bodyWeight'
 import { BACKUP_MAX_CHARS, csvCell, exportBackup, exportSetsCsv, importBackup, parseBackup } from './backup'
 
@@ -221,5 +221,24 @@ describe('체중 백업', () => {
     expect(() => parseBackup(withWeights([{ ...ok, date: '12월 1일' }]))).toThrow(ValidationError)
     expect(() => parseBackup(withWeights([ok, ok]))).toThrow(ValidationError)
     expect(() => parseBackup(withWeights({}))).toThrow(ValidationError)
+  })
+})
+
+describe('종목별 휴식', () => {
+  it('저장·되돌리기, 범위 밖은 거절, 백업으로 옮겨진다', async () => {
+    await updateExerciseRest(db, 1, 180)
+    expect((await db.exercises.get(1))?.restSeconds).toBe(180)
+    await expect(updateExerciseRest(db, 1, 5)).rejects.toThrow(ValidationError)
+    await expect(updateExerciseRest(db, 1, 90.5)).rejects.toThrow(ValidationError)
+    await importBackup(other, parseBackup(JSON.stringify(await exportBackup(db))))
+    expect((await other.exercises.get(1))?.restSeconds).toBe(180)
+    await updateExerciseRest(db, 1, undefined)
+    expect((await db.exercises.get(1))?.restSeconds).toBeUndefined()
+  })
+
+  it('틀린 휴식 값이 든 백업 파일은 거절', async () => {
+    const data = await exportBackup(db)
+    ;(data.data.exercises[0] as { restSeconds?: number }).restSeconds = 9999
+    expect(() => parseBackup(JSON.stringify(data))).toThrow(ValidationError)
   })
 })

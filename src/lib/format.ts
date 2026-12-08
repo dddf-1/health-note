@@ -63,3 +63,11 @@ export function formatPreviousSummary(sets: ReadonlyArray<SetValue>, unit: Weigh
 export function formatVolume(kg: number, unit: WeightUnit): string {
   return `${Math.round(toDisplayWeight(kg, unit)).toLocaleString('ko-KR')}${unit}`
 }
+
+/** 휴식 시간: "45초", "2분", "1분 30초" */
+export function formatRest(seconds: number): string {
+  if (seconds < 60) return `${seconds}초`
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return s === 0 ? `${m}분` : `${m}분 ${s}초`
+}

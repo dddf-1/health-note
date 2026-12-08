@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  restSecondsFor,
   autofillValue,
   bestE1RM,
   clampDisplayWeight,
@@ -252,5 +253,13 @@ describe('최근 8주 운동일', () => {
     expect(weeks.at(-2)?.days).toBe(1)
     expect(weeks.slice(0, 6).every((w) => w.days === 0)).toBe(true)
     expect(weeks[0].weekStart).toBe(new Date(2026, 9, 5).getTime())
+  })
+})
+
+describe('휴식 시간 정하기', () => {
+  it('종목 → 루틴 → 설정 순서', () => {
+    expect(restSecondsFor(180, 120, 90)).toBe(180)
+    expect(restSecondsFor(undefined, 120, 90)).toBe(120)
+    expect(restSecondsFor(undefined, undefined, 90)).toBe(90)
   })
 })

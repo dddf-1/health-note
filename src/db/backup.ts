@@ -93,9 +93,11 @@ function cleanExercise(r: Rec): Exercise | null {
   if (!isId(r.id) || !isName(r.name, EXERCISE_NAME_MAX) || !isBodyPart(r.bodyPart)) return null
   if (typeof r.isCustom !== 'boolean') return null
   const note = optional(r.note, (v): v is string => typeof v === 'string' && v.length <= EXERCISE_NOTE_MAX)
-  if (!note.ok) return null
+  const rest = optional(r.restSeconds, (v): v is number => isInt(v, REST_MIN, REST_MAX))
+  if (!note.ok || !rest.ok) return null
   const exercise: Exercise = { id: r.id, name: r.name, bodyPart: r.bodyPart, isCustom: r.isCustom }
   if (note.value) exercise.note = note.value
+  if (rest.value !== undefined) exercise.restSeconds = rest.value
   return exercise
 }
 

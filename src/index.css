@@ -909,6 +909,21 @@ button {
   font-size: 0.875rem;
 }
 
+.rest-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.rest-stepper-value {
+  min-width: 6em;
+  font-size: 1.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 체중 ─────────────────────────────── */
 
 .weight-spark {

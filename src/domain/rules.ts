@@ -275,3 +275,12 @@ export function platesPerSide(total: number, bar: number, unit: WeightUnit): Pla
   }
   return { perSide, remainder: (side * 2) / 100 }
 }
+
+/** 휴식 시간: 종목 → 루틴 → 설정 순서로 정해진 값 */
+export function restSecondsFor(
+  exerciseRest: number | undefined,
+  routineRest: number | undefined,
+  settingsRest: number,
+): number {
+  return exerciseRest ?? routineRest ?? settingsRest
+}

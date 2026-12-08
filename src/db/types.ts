@@ -32,6 +32,8 @@ export interface Exercise {
   isCustom: boolean
   /** 종목 메모 (예: 의자 4칸, 그립 넓게). 운동 화면에 늘 보인다 */
   note?: string
+  /** 이 종목만의 휴식 시간(초). 루틴·설정보다 먼저 쓴다 */
+  restSeconds?: number
 }
 
 /** 루틴 (Routine) — order 는 "오늘의 루틴 추천"(F-02) 순환 순서 */

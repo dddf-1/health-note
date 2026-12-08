@@ -62,6 +62,18 @@ export async function updateExerciseNote(db: HealthNoteDB, exerciseId: number, n
   await db.exercises.update(exerciseId, { note: trimmed === '' ? undefined : trimmed })
 }
 
+/** 종목별 휴식 시간 (undefined 면 루틴·설정값을 따름) */
+export async function updateExerciseRest(
+  db: HealthNoteDB,
+  exerciseId: number,
+  seconds: number | undefined,
+): Promise<void> {
+  if (seconds !== undefined && (!Number.isSafeInteger(seconds) || seconds < REST_MIN || seconds > REST_MAX)) {
+    throw new ValidationError(`휴식은 ${REST_MIN}~${REST_MAX}초 사이로 정해 주세요`)
+  }
+  await db.exercises.update(exerciseId, { restSeconds: seconds })
+}
+
 /** 직접 종목 추가. 같은 이름(공백 무시)이 있으면 막는다 */
 export async function createExercise(
   db: HealthNoteDB,

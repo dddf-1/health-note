@@ -4,6 +4,7 @@ import { ExercisePicker } from '../components/ExercisePicker'
 import { Sheet } from '../components/Sheet'
 import { db } from '../db/db'
 import { getRoutineItems, REST_MAX, REST_MIN, updateRoutine } from '../db/manage'
+import { formatRest } from '../lib/format'
 import { createRoutine, deleteRoutine, ROUTINE_NAME_MAX, ROUTINE_SETS_MAX, ROUTINE_SETS_MIN } from '../db/repo'
 
 interface Item {
@@ -13,8 +14,6 @@ interface Item {
 }
 
 let nextKey = 1
-
-const restLabel = (s: number) => (s % 60 === 0 ? `${s / 60}분` : s > 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`)
 
 /** 5-2 루틴 만들기·고치기 (routineId 없으면 새 루틴) */
 export function RoutineEditScreen(props: { routineId?: number; onDone: () => void }) {
@@ -109,7 +108,7 @@ export function RoutineEditScreen(props: { routineId?: number; onDone: () => voi
         />
         <p className="label setting-gap">휴식 시간</p>
         <div className="row-between">
-          <span>{rest === undefined ? '설정값 따름' : restLabel(rest)}</span>
+          <span>{rest === undefined ? '설정값 따름' : formatRest(rest)}</span>
           <div className="mini-stepper">
             <button
               type="button"
