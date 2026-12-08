@@ -1316,3 +1316,8 @@ button {
   color: var(--muted);
   font-size: 1.25rem;
 }
+
+.storage-line {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+}

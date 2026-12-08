@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sheet } from './Sheet'
 import { db } from '../db/db'
 import { exportBackup, exportSetsCsv, importBackup, parseBackup } from '../db/backup'
 import type { Backup } from '../db/backup'
 import { updateSettings } from '../db/manage'
 import { saveFile, todayStamp } from '../lib/file'
+import { ensurePersistentStorage } from '../lib/storage'
+import type { StorageProtection } from '../lib/storage'
 
 const BACKUP_NUDGE_DAYS = 14
 
@@ -18,6 +20,10 @@ export function BackupCard(props: { lastBackupAt?: number }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [now] = useState(() => Date.now())
+  const [protection, setProtection] = useState<StorageProtection | null>(null)
+  useEffect(() => {
+    void ensurePersistentStorage().then(setProtection)
+  }, [])
 
   const stale = props.lastBackupAt === undefined || now - props.lastBackupAt > BACKUP_NUDGE_DAYS * 86400000
 
@@ -70,6 +76,12 @@ export function BackupCard(props: { lastBackupAt?: number }) {
           ? '아직 백업한 적이 없어요. 기록은 이 기기에만 있어서, 폰을 바꾸거나 앱을 지우면 사라져요.'
           : `마지막 백업 ${dateOf(props.lastBackupAt)}${stale ? ' · 2주가 지났어요' : ''}`}
       </p>
+      {protection === 'protected' && <p className="muted storage-line">✓ 기기 저장 공간 보호 중 · 브라우저가 공간 정리로 지우지 않아요</p>}
+      {protection === 'not-protected' && (
+        <p className="backup-warn storage-line">
+          기기 저장 공간이 보호되지 않았어요. 홈 화면에 추가해서 쓰면 보호될 수 있어요. 백업을 꼭 해 두세요.
+        </p>
+      )}
       <div className="button-row">
         <button type="button" className="btn btn-primary" onClick={() => void backup()}>
           백업 저장
