@@ -7,7 +7,13 @@ import { PlateSheet } from '../components/PlateSheet'
 import { RestTimerBar } from '../components/RestTimerBar'
 import { Sheet, Toast } from '../components/Sheet'
 import { db } from '../db/db'
-import { addExerciseToWorkout, updateExerciseNote } from '../db/manage'
+import {
+  addExerciseToWorkout,
+  moveExerciseInWorkout,
+  removeExerciseFromWorkout,
+  restoreExerciseSets,
+  updateExerciseNote,
+} from '../db/manage'
 import {
   addSet,
   deleteSet,
@@ -89,6 +95,8 @@ export function WorkoutScreen(props: {
   const rest = useRestTimer()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [noteFor, setNoteFor] = useState<number | null>(null)
+  /** ⋯ 메뉴를 연 종목 (exerciseOrder) */
+  const [menuFor, setMenuFor] = useState<number | null>(null)
   const [plate, setPlate] = useState<{ exerciseId: number; weightKg: number } | null>(null)
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -188,11 +196,6 @@ export function WorkoutScreen(props: {
           <section key={group[0].exerciseOrder} className="card exercise-card">
             <div className="exercise-head">
               <h2 className="exercise-name">{exerciseNames.get(exerciseId) ?? '알 수 없는 종목'}</h2>
-              {!exerciseNotes.get(exerciseId) && (
-                <button type="button" className="btn btn-small plate-btn" onClick={() => setNoteFor(exerciseId)}>
-                  메모
-                </button>
-              )}
               {(() => {
                 // 다음에 할 세트(없으면 마지막 세트)의 무게로 원판 계산
                 const target = group.find((s) => !s.done && s.weightKg) ?? [...group].reverse().find((s) => s.weightKg)
@@ -208,6 +211,14 @@ export function WorkoutScreen(props: {
                   </button>
                 )
               })()}
+              <button
+                type="button"
+                className="icon-btn more-btn"
+                aria-label={`${exerciseNames.get(exerciseId) ?? ''} 더 보기`}
+                onClick={() => setMenuFor(group[0].exerciseOrder)}
+              >
+                ⋯
+              </button>
             </div>
             {exerciseNotes.get(exerciseId) && (
               <button type="button" className="exercise-note" onClick={() => setNoteFor(exerciseId)}>
@@ -291,6 +302,52 @@ export function WorkoutScreen(props: {
         <RestTimerBar timer={rest} />
       </div>
 
+      {menuFor !== null &&
+        (() => {
+          const orders = groupByExercise(sets).map((g) => g[0].exerciseOrder)
+          const i = orders.indexOf(menuFor)
+          const group = sets.filter((s) => s.exerciseOrder === menuFor)
+          if (i < 0 || group.length === 0) return null
+          const exerciseId = group[0].exerciseId
+          const name = exerciseNames.get(exerciseId) ?? '알 수 없는 종목'
+          const close = () => setMenuFor(null)
+          const doneCount = group.filter((s) => s.done).length
+          return (
+            <Sheet
+              title={name}
+              message={doneCount > 0 ? `체크한 세트 ${doneCount}개가 있어요. 빼도 바로 되돌릴 수 있어요.` : undefined}
+              actions={[
+                {
+                  label: exerciseNotes.get(exerciseId) ? '메모 고치기' : '메모 쓰기',
+                  onClick: () => {
+                    close()
+                    setNoteFor(exerciseId)
+                  },
+                },
+                ...(i > 0
+                  ? [{ label: '↑ 위로 옮기기', onClick: () => void moveExerciseInWorkout(db, workout.id, menuFor, -1).then(close) }]
+                  : []),
+                ...(i < orders.length - 1
+                  ? [{ label: '↓ 아래로 옮기기', onClick: () => void moveExerciseInWorkout(db, workout.id, menuFor, 1).then(close) }]
+                  : []),
+                {
+                  label: '이 종목 빼기',
+                  tone: 'danger' as const,
+                  onClick: () => {
+                    close()
+                    void removeExerciseFromWorkout(db, workout.id, menuFor).then((removed) =>
+                      showToast(`종목을 뺐어요 · ${name}`, () => {
+                        void restoreExerciseSets(db, removed)
+                        setToast(null)
+                      }),
+                    )
+                  },
+                },
+                { label: '닫기', onClick: close },
+              ]}
+            />
+          )
+        })()}
       {noteFor !== null && (
         <NoteSheet
           exerciseName={exerciseNames.get(noteFor) ?? ''}

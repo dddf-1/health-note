@@ -16,7 +16,10 @@ import {
   addExerciseToWorkout,
   createExercise,
   getRoutineItems,
+  moveExerciseInWorkout,
   moveRoutine,
+  removeExerciseFromWorkout,
+  restoreExerciseSets,
   updateRoutine,
   updateSettings,
 } from './manage'
@@ -109,5 +112,45 @@ describe('F-09 운동 중 종목 추가', () => {
     await setDone(db, s.id, true)
     await finishWorkout(db, id)
     await expect(addExerciseToWorkout(db, id, 9)).rejects.toThrow(ValidationError)
+  })
+})
+
+describe('운동 중 종목 순서·빼기', () => {
+  const orderOf = async (id: number) => {
+    const sets = await getWorkoutSets(db, id)
+    return [...new Map(sets.sort((a, b) => a.exerciseOrder - b.exerciseOrder).map((s) => [s.exerciseId, s])).keys()]
+  }
+
+  it('위·아래 종목과 자리를 바꾸고, 끝에서는 그대로', async () => {
+    const id = await startWorkout(db, 1)
+    const before = await orderOf(id)
+    const sets = await getWorkoutSets(db, id)
+    const firstOrder = Math.min(...sets.map((s) => s.exerciseOrder))
+    await moveExerciseInWorkout(db, id, firstOrder, 1)
+    expect(await orderOf(id)).toEqual([before[1], before[0], ...before.slice(2)])
+    const orders = [...new Set(sets.map((s) => s.exerciseOrder))].sort((x, y) => x - y)
+    // 첫 종목은 이제 둘째 자리(orders[1]) → 다시 위로
+    await moveExerciseInWorkout(db, id, orders[1], -1)
+    expect(await orderOf(id)).toEqual(before)
+    await moveExerciseInWorkout(db, id, firstOrder, -1) // 맨 위는 그대로
+    expect(await orderOf(id)).toEqual(before)
+    const lastOrder = Math.max(...sets.map((s) => s.exerciseOrder))
+    await moveExerciseInWorkout(db, id, lastOrder, 1)
+    expect((await orderOf(id)).at(-1)).toBe(before.at(-1))
+  })
+
+  it('종목을 빼면 그 세트가 모두 지워지고, 되돌리면 그대로 돌아온다', async () => {
+    const id = await startWorkout(db, 1)
+    const all = await getWorkoutSets(db, id)
+    const target = all[0]
+    await updateSetValues(db, target.id, { weightKg: 60, reps: 10 })
+    await setDone(db, target.id, true)
+    const removed = await removeExerciseFromWorkout(db, id, target.exerciseOrder)
+    expect(removed.length).toBeGreaterThan(0)
+    expect((await getWorkoutSets(db, id)).some((s) => s.exerciseOrder === target.exerciseOrder)).toBe(false)
+    await restoreExerciseSets(db, removed)
+    const back = await getWorkoutSets(db, id)
+    expect(back).toHaveLength(all.length)
+    expect(back.find((s) => s.id === target.id)).toMatchObject({ weightKg: 60, reps: 10, done: true })
   })
 })

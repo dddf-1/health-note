@@ -174,3 +174,41 @@ export async function addExerciseToWorkout(
     await db.workoutSets.bulkAdd(added as WorkoutSet[])
   })
 }
+
+/** 운동 중 종목 순서 바꾸기: 바로 위(-1)·아래(+1) 종목과 자리를 맞바꾼다. 끝이면 그대로 */
+export async function moveExerciseInWorkout(
+  db: HealthNoteDB,
+  workoutId: number,
+  exerciseOrder: number,
+  direction: -1 | 1,
+): Promise<void> {
+  await db.transaction('rw', db.workoutSets, async () => {
+    const sets = await getWorkoutSets(db, workoutId)
+    const orders = [...new Set(sets.map((s) => s.exerciseOrder))].sort((a, b) => a - b)
+    const i = orders.indexOf(exerciseOrder)
+    const other = orders[i + direction]
+    if (i < 0 || other === undefined) return
+    for (const s of sets) {
+      if (s.exerciseOrder === exerciseOrder) await db.workoutSets.update(s.id, { exerciseOrder: other })
+      else if (s.exerciseOrder === other) await db.workoutSets.update(s.id, { exerciseOrder })
+    }
+  })
+}
+
+/** 운동 중 종목 빼기 (그 종목의 세트를 모두 지운다). 되돌리기용으로 지운 세트를 돌려준다 */
+export async function removeExerciseFromWorkout(
+  db: HealthNoteDB,
+  workoutId: number,
+  exerciseOrder: number,
+): Promise<WorkoutSet[]> {
+  return db.transaction('rw', db.workoutSets, async () => {
+    const removed = (await getWorkoutSets(db, workoutId)).filter((s) => s.exerciseOrder === exerciseOrder)
+    await db.workoutSets.bulkDelete(removed.map((s) => s.id))
+    return removed
+  })
+}
+
+/** 되돌리기: 뺀 종목의 세트를 그대로 다시 넣는다 */
+export async function restoreExerciseSets(db: HealthNoteDB, removed: WorkoutSet[]): Promise<void> {
+  await db.workoutSets.bulkPut(removed)
+}

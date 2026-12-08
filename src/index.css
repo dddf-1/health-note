@@ -1308,3 +1308,11 @@ button {
   margin-bottom: 12px;
   font-size: 1rem;
 }
+
+/* ── 운동: 종목 ⋯ 메뉴 ─────────────────── */
+
+.more-btn {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 1.25rem;
+}
