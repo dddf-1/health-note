@@ -11,6 +11,7 @@ import {
   isPersonalRecord,
   isStaleActive,
   nextRoutineId,
+  recentWeeks,
   stepReps,
   stepWeight,
   suggestNextWeight,
@@ -236,5 +237,20 @@ describe('주간 목표 연속 달성', () => {
   })
   it('기록이 없으면 0', () => {
     expect(goalStreak([], 3, MON)).toEqual({ previousWeeks: 0, thisWeekMet: false })
+  })
+})
+
+describe('최근 8주 운동일', () => {
+  const DAY = 24 * 3600_000
+  const MON = new Date(2026, 10, 23, 10).getTime() // 월요일
+
+  it('오래된 주부터 8주, 이번 주가 마지막', () => {
+    const t = [MON, MON + DAY, MON + DAY + 3600_000, MON - 3 * DAY, MON - 9 * 7 * DAY]
+    const weeks = recentWeeks(t, MON + 2 * DAY)
+    expect(weeks).toHaveLength(8)
+    expect(weeks.at(-1)).toEqual({ weekStart: new Date(2026, 10, 23).getTime(), days: 2 })
+    expect(weeks.at(-2)?.days).toBe(1)
+    expect(weeks.slice(0, 6).every((w) => w.days === 0)).toBe(true)
+    expect(weeks[0].weekStart).toBe(new Date(2026, 9, 5).getTime())
   })
 })

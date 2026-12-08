@@ -1321,3 +1321,67 @@ button {
   margin-top: 4px;
   font-size: 0.8125rem;
 }
+
+/* ── 성장: 최근 8주 ────────────────────── */
+
+.weeks-chart {
+  --weeks-track-h: 80px;
+  --weeks-date-h: 22px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.weeks-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.weeks-num {
+  height: 18px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.weeks-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: var(--weeks-track-h);
+}
+
+.weeks-bar {
+  width: 60%;
+  max-width: 22px;
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.weeks-bar.met {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.weeks-date {
+  height: var(--weeks-date-h);
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.weeks-goal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--muted);
+  opacity: 0.6;
+  pointer-events: none;
+}

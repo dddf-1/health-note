@@ -171,6 +171,22 @@ export function goalStreak(
   return { previousWeeks, thisWeekMet }
 }
 
+/** 최근 n주(이번 주 포함, 오래된 주부터)의 주 시작 시각과 운동일 수 */
+export function recentWeeks(
+  finishedAts: ReadonlyArray<number>,
+  now: number,
+  weeks = 8,
+): Array<{ weekStart: number; days: number }> {
+  const result: Array<{ weekStart: number; days: number }> = []
+  let probe = now
+  for (let i = 0; i < weeks; i++) {
+    const weekStart = startOfWeek(probe)
+    result.unshift({ weekStart, days: weeklyWorkoutDays(finishedAts, probe) })
+    probe = weekStart - 1
+  }
+  return result
+}
+
 // ── 오늘의 루틴 추천 ───────────────────────────────────
 
 /**

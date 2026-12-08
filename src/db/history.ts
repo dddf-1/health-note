@@ -2,7 +2,7 @@
 import type { HealthNoteDB } from './db'
 import { BODY_PART_LABELS } from './types'
 import type { BodyPart, Workout, WorkoutSet } from './types'
-import { bestE1RM, compareTrend, estimate1RM, goalStreak, startOfWeek, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
+import { bestE1RM, compareTrend, estimate1RM, goalStreak, recentWeeks, startOfWeek, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
 import type { Trend } from '../domain/rules'
 import { getSettings } from './repo'
 
@@ -266,4 +266,13 @@ export async function listPersonalRecords(db: HealthNoteDB): Promise<PersonalRec
     })
   }
   return [...best.values()].sort((a, b) => b.date - a.date)
+}
+
+/** 성장 탭: 최근 8주 운동일과 주간 목표 */
+export async function getRecentWeeks(
+  db: HealthNoteDB,
+  now = Date.now(),
+): Promise<{ goal: number; weeks: Array<{ weekStart: number; days: number }> }> {
+  const [workouts, settings] = await Promise.all([doneWorkoutsDesc(db), getSettings(db)])
+  return { goal: settings.weeklyGoal, weeks: recentWeeks(workouts.map((w) => w.finishedAt ?? w.startedAt), now) }
 }
