@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { ShareButton } from '../components/ShareButton'
 import { Sheet } from '../components/Sheet'
+import { WorkoutStatsCard } from '../components/WorkoutStatsCard'
 import { db } from '../db/db'
+import { getPreviousRoutineWorkout } from '../db/history'
 import { getWorkoutShareText } from '../db/share'
 import {
   discardWorkout,
@@ -16,7 +18,7 @@ import {
 import type { WeightUnit, WorkoutSet } from '../db/types'
 import { DEFAULT_SETTINGS } from '../db/types'
 import { clampDisplayWeight, clampReps, fromDisplayWeight } from '../domain/rules'
-import { formatMinutes, formatSet, formatVolume, formatWeight } from '../lib/format'
+import { formatSet, formatWeight } from '../lib/format'
 
 /** 수정 모드의 숫자 칸: 다 쓰고 나면(blur) 저장 */
 function NumberCell(props: {
@@ -89,14 +91,15 @@ export function WorkoutDetailScreen(props: { workoutId: number; onBack: () => vo
   const data = useLiveQuery(async () => {
     const workout = await db.workouts.get(props.workoutId)
     if (!workout) return null
-    const [sets, settings, exercises, summary] = await Promise.all([
+    const [sets, settings, exercises, summary, previous] = await Promise.all([
       getWorkoutSets(db, props.workoutId),
       getSettings(db),
       db.exercises.toArray(),
       getWorkoutSummary(db, props.workoutId),
+      getPreviousRoutineWorkout(db, props.workoutId),
     ])
     const routine = workout.routineId !== undefined ? await db.routines.get(workout.routineId) : undefined
-    return { workout, sets, settings, summary, routine, names: new Map(exercises.map((e) => [e.id, e.name])) }
+    return { workout, sets, settings, summary, previous, routine, names: new Map(exercises.map((e) => [e.id, e.name])) }
   }, [props.workoutId])
 
   if (data === undefined) return <main className="app">불러오는 중…</main>
@@ -111,7 +114,7 @@ export function WorkoutDetailScreen(props: { workoutId: number; onBack: () => vo
     )
   }
 
-  const { workout, sets, summary, routine, names } = data
+  const { workout, sets, summary, previous, routine, names } = data
   const unit = data.settings.unit ?? DEFAULT_SETTINGS.unit
   const groups = new Map<number, WorkoutSet[]>()
   for (const s of sets.filter((x) => x.done)) {
@@ -144,20 +147,14 @@ export function WorkoutDetailScreen(props: { workoutId: number; onBack: () => vo
         </button>
       </header>
 
-      <section className="card summary-stats">
-        <div>
-          <span className="label">운동 시간</span>
-          <strong>{formatMinutes(summary.durationMs)}</strong>
-        </div>
-        <div>
-          <span className="label">총 볼륨</span>
-          <strong>{formatVolume(summary.totalVolumeKg, unit)}</strong>
-        </div>
-        <div>
-          <span className="label">세트</span>
-          <strong>{summary.doneSetCount}</strong>
-        </div>
-      </section>
+      <WorkoutStatsCard
+        durationMs={summary.durationMs}
+        totalVolumeKg={summary.totalVolumeKg}
+        doneSetCount={summary.doneSetCount}
+        unit={unit}
+        previous={previous}
+        routineName={routine?.name}
+      />
 
       {[...groups.entries()]
         .sort((a, b) => a[0] - b[0])
