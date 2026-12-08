@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { seedDatabase } from './seed'
-import type { Exercise, Routine, RoutineItem, Settings, Workout, WorkoutSet } from './types'
+import type { BodyWeight, Exercise, Routine, RoutineItem, Settings, Workout, WorkoutSet } from './types'
 
 export type HealthNoteDB = Dexie & {
   exercises: EntityTable<Exercise, 'id'>
@@ -9,6 +9,7 @@ export type HealthNoteDB = Dexie & {
   workouts: EntityTable<Workout, 'id'>
   workoutSets: EntityTable<WorkoutSet, 'id'>
   settings: EntityTable<Settings, 'id'>
+  bodyWeights: EntityTable<BodyWeight, 'date'>
 }
 
 export function createDb(name = 'health-note'): HealthNoteDB {
@@ -23,6 +24,9 @@ export function createDb(name = 'health-note'): HealthNoteDB {
     workoutSets: '++id, workoutId, exerciseId',
     settings: 'id',
   })
+
+  // v2: 체중 기록 (날짜가 기본 키)
+  db.version(2).stores({ bodyWeights: 'date' })
 
   db.on('populate', (tx) => seedDatabase(tx))
   return db

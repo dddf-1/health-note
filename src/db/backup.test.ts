@@ -11,6 +11,7 @@ import {
   ValidationError,
 } from './repo'
 import { updateExerciseNote, updateSettings } from './manage'
+import { saveBodyWeight } from './bodyWeight'
 import { BACKUP_MAX_CHARS, csvCell, exportBackup, exportSetsCsv, importBackup, parseBackup } from './backup'
 
 let db: HealthNoteDB
@@ -191,5 +192,34 @@ describe('종목 메모', () => {
     const data = await exportBackup(db)
     ;(data.data.exercises[0] as { note?: string }).note = 'x'.repeat(101)
     expect(() => parseBackup(JSON.stringify(data))).toThrow(ValidationError)
+  })
+})
+
+describe('체중 백업', () => {
+  it('백업으로 옮겨지고, 복원하면 기존 체중은 바뀐다', async () => {
+    await saveBodyWeight(db, 72.5, new Date(2026, 11, 1).getTime())
+    await saveBodyWeight(other, 80, new Date(2026, 11, 2).getTime())
+    await importBackup(other, parseBackup(JSON.stringify(await exportBackup(db))))
+    expect(await other.bodyWeights.toArray()).toEqual(await db.bodyWeights.toArray())
+  })
+
+  it('체중이 없는 버전 1 파일도 읽는다', async () => {
+    await saveBodyWeight(other, 80)
+    const v1 = await exportBackup(db)
+    const { bodyWeights: _, ...data } = v1.data
+    await importBackup(other, parseBackup(JSON.stringify({ ...v1, version: 1, data })))
+    expect(await other.bodyWeights.count()).toBe(0)
+  })
+
+  it('틀린 체중·겹치는 날짜는 거절', async () => {
+    const data = await exportBackup(db)
+    const withWeights = (bodyWeights: unknown) =>
+      JSON.stringify({ ...data, data: { ...data.data, bodyWeights } })
+    const ok = { date: '2026-12-01', weightKg: 72.5, recordedAt: 1 }
+    expect(parseBackup(withWeights([ok])).data.bodyWeights).toEqual([ok])
+    expect(() => parseBackup(withWeights([{ ...ok, weightKg: 5 }]))).toThrow(ValidationError)
+    expect(() => parseBackup(withWeights([{ ...ok, date: '12월 1일' }]))).toThrow(ValidationError)
+    expect(() => parseBackup(withWeights([ok, ok]))).toThrow(ValidationError)
+    expect(() => parseBackup(withWeights({}))).toThrow(ValidationError)
   })
 })

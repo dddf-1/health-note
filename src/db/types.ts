@@ -82,6 +82,14 @@ export interface WorkoutSet {
 
 export type WeightUnit = 'kg' | 'lb'
 
+/** 체중 (BodyWeight) — 하루에 하나, 같은 날 다시 적으면 덮어쓴다 */
+export interface BodyWeight {
+  /** 기기 시간 기준 날짜 YYYY-MM-DD (기본 키) */
+  date: string
+  weightKg: number
+  recordedAt: number
+}
+
 /** 설정 (Settings) — 1건만 존재 */
 export interface Settings {
   id: 'app'

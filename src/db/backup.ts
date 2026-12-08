@@ -1,13 +1,15 @@
 // 백업·복원·내보내기 — 기능 정의서 F-19
 import type { HealthNoteDB } from './db'
 import { BODY_PART_LABELS, DEFAULT_SETTINGS } from './types'
-import type { BodyPart, Exercise, Routine, RoutineItem, Settings, Workout, WorkoutSet } from './types'
+import type { BodyPart, BodyWeight, Exercise, Routine, RoutineItem, Settings, Workout, WorkoutSet } from './types'
 import { MEMO_MAX, ROUTINE_NAME_MAX, ROUTINE_SETS_MAX, ROUTINE_SETS_MIN, ValidationError } from './repo'
 import { DEFAULT_STEP, EXERCISE_NAME_MAX, EXERCISE_NOTE_MAX, GOAL_MAX, GOAL_MIN, REST_MAX, REST_MIN, WEIGHT_STEPS } from './manage'
 import { MAX_REPS, MAX_WEIGHT } from '../domain/rules'
+import { isBodyWeightKg, isDateKey } from './bodyWeight'
 
 export const BACKUP_APP = 'health-note'
-export const BACKUP_VERSION = 1
+/** 2: 체중 기록 추가 (1 파일도 그대로 읽음) */
+export const BACKUP_VERSION = 2
 
 export interface BackupData {
   exercises: Exercise[]
@@ -16,6 +18,7 @@ export interface BackupData {
   workouts: Workout[]
   workoutSets: WorkoutSet[]
   settings: Settings[]
+  bodyWeights: BodyWeight[]
 }
 
 export interface Backup {
@@ -25,7 +28,7 @@ export interface Backup {
   data: BackupData
 }
 
-const TABLES = ['exercises', 'routines', 'routineItems', 'workouts', 'workoutSets', 'settings'] as const
+const TABLES = ['exercises', 'routines', 'routineItems', 'workouts', 'workoutSets', 'settings', 'bodyWeights'] as const
 
 /** 전체 데이터를 백업 객체로 */
 export async function exportBackup(db: HealthNoteDB, now = Date.now()): Promise<Backup> {
@@ -40,6 +43,7 @@ export async function exportBackup(db: HealthNoteDB, now = Date.now()): Promise<
       workouts: await db.workouts.toArray(),
       workoutSets: await db.workoutSets.toArray(),
       settings: await db.settings.toArray(),
+      bodyWeights: await db.bodyWeights.toArray(),
     },
   }))
 }
@@ -140,6 +144,20 @@ function cleanSettings(list: unknown): Settings[] {
   return [settings]
 }
 
+/** 체중: 버전 1 파일에는 없다. 날짜가 겹치거나 값이 틀리면 손상 */
+function cleanBodyWeights(list: unknown): BodyWeight[] {
+  if (list === undefined) return []
+  if (!Array.isArray(list)) corrupt('체중')
+  const dates = new Set<string>()
+  return list.map((r) => {
+    if (!isObj(r) || !isDateKey(r.date) || !isBodyWeightKg(r.weightKg) || !isTime(r.recordedAt) || dates.has(r.date)) {
+      corrupt('체중')
+    }
+    dates.add(r.date)
+    return { date: r.date, weightKg: r.weightKg, recordedAt: r.recordedAt }
+  })
+}
+
 /**
  * 파일 내용 검사. 이 앱의 백업이 아니거나 깨졌으면 ValidationError.
  * 백업 파일은 남이 준 파일일 수도 있으므로, 모든 필드의 타입·범위와 표 사이 연결을 확인하고
@@ -207,7 +225,15 @@ export function parseBackup(text: string): Backup {
     app: BACKUP_APP,
     version: raw.version,
     exportedAt: isTime(raw.exportedAt) ? raw.exportedAt : 0,
-    data: { exercises, routines, routineItems, workouts, workoutSets, settings: cleanSettings(data.settings) },
+    data: {
+      exercises,
+      routines,
+      routineItems,
+      workouts,
+      workoutSets,
+      settings: cleanSettings(data.settings),
+      bodyWeights: cleanBodyWeights(data.bodyWeights),
+    },
   }
 }
 
@@ -221,6 +247,7 @@ export async function importBackup(db: HealthNoteDB, backup: Backup): Promise<vo
     await db.routineItems.bulkAdd(data.routineItems)
     await db.workouts.bulkAdd(data.workouts)
     await db.workoutSets.bulkAdd(data.workoutSets)
+    await db.bodyWeights.bulkAdd(data.bodyWeights)
     const settings = data.settings.find((s) => s.id === 'app')
     // 백업 파일은 "마지막 백업 시각"을 적기 전에 만들어져서 그 시각이 없다.
     // 복원한 데이터는 이 파일에 그대로 있으니, 파일을 만든 시각을 마지막 백업으로 본다.

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BodyPartWeekCard } from '../components/BodyPartWeekCard'
+import { BodyWeightCard } from '../components/BodyWeightCard'
 import { PersonalRecordsCard } from '../components/PersonalRecordsCard'
 import { RecentWeeksCard } from '../components/RecentWeeksCard'
 import { db } from '../db/db'
@@ -51,10 +52,13 @@ export function ProgressScreen() {
   if (!exercises) return <p className="muted">불러오는 중…</p>
   if (exercises.length === 0) {
     return (
-      <section className="card empty-card">
-        <p className="routine">아직 그래프가 없어요</p>
-        <p className="muted">운동을 완료하면 종목별로 기록이 쌓여요.</p>
-      </section>
+      <>
+        <section className="card empty-card">
+          <p className="routine">아직 그래프가 없어요</p>
+          <p className="muted">운동을 완료하면 종목별로 기록이 쌓여요.</p>
+        </section>
+        <BodyWeightCard unit={unit} />
+      </>
     )
   }
 
@@ -71,6 +75,7 @@ export function ProgressScreen() {
   return (
     <>
       <RecentWeeksCard />
+      <BodyWeightCard unit={unit} />
       <BodyPartWeekCard />
       <PersonalRecordsCard
         unit={unit}
