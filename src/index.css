@@ -1301,3 +1301,10 @@ button {
 .note-input {
   margin-bottom: 16px;
 }
+
+/* ── 기록 공유 ─────────────────────────── */
+
+.share-btn {
+  margin-bottom: 12px;
+  font-size: 1rem;
+}

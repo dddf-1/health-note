@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
+import { ShareButton } from '../components/ShareButton'
 import { Sheet } from '../components/Sheet'
 import { db } from '../db/db'
+import { getWorkoutShareText } from '../db/share'
 import {
   discardWorkout,
   getSettings,
@@ -184,6 +186,8 @@ export function WorkoutDetailScreen(props: { workoutId: number; onBack: () => vo
           onBlur={(e) => void updateWorkoutMemo(db, workout.id, e.target.value)}
         />
       </section>
+
+      <ShareButton getText={() => getWorkoutShareText(db, workout.id)} />
 
       <button type="button" className="btn btn-danger-text" onClick={() => setConfirmDelete(true)}>
         이 기록 지우기

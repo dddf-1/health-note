@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
+import { ShareButton } from '../components/ShareButton'
 import { db } from '../db/db'
+import { getWorkoutShareText } from '../db/share'
 import { getSettings, getWorkoutSets, MEMO_MAX, updateWorkoutMemo } from '../db/repo'
 import type { WorkoutSummary } from '../db/repo'
 import { DEFAULT_SETTINGS } from '../db/types'
@@ -105,6 +107,8 @@ export function SummaryScreen(props: { summary: WorkoutSummary; onDone: () => vo
           onChange={(e) => setMemo(e.target.value)}
         />
       </section>
+
+      <ShareButton getText={() => getWorkoutShareText(db, summary.workoutId, { memo })} />
 
       <button type="button" className="btn btn-primary btn-large" onClick={() => void save()}>
         저장하고 홈으로

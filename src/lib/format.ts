@@ -40,17 +40,23 @@ export function formatSet(value: SetValue | undefined, unit: WeightUnit): string
   return w === '' ? `${value.reps}회` : `${w}×${value.reps}`
 }
 
-/** 지난번 요약: 무게가 모두 같으면 "60kg × 10, 10, 8", 다르면 "60×10, 62.5×8" */
-export function formatPreviousSummary(sets: ReadonlyArray<SetValue>, unit: WeightUnit): string {
+/** 세트 묶음: 무게가 모두 같으면 "60kg × 10, 10, 8", 다르면 "60×10, 62.5×8". 없으면 "" */
+export function formatSetList(sets: ReadonlyArray<SetValue>, unit: WeightUnit): string {
   const valid = sets.filter((s) => s.reps !== null)
-  if (valid.length === 0) return '처음 하는 종목이에요'
+  if (valid.length === 0) return ''
   const weights = new Set(valid.map((s) => s.weightKg))
   if (weights.size === 1) {
     const w = formatWeight(valid[0].weightKg, unit)
     const reps = valid.map((s) => s.reps).join(', ')
-    return w === '' ? `지난번 ${reps}회` : `지난번 ${w}${unit} × ${reps}`
+    return w === '' ? `${reps}회` : `${w}${unit} × ${reps}`
   }
-  return `지난번 ${valid.map((s) => formatSet(s, unit)).join(', ')}`
+  return valid.map((s) => formatSet(s, unit)).join(', ')
+}
+
+/** 지난번 요약 (운동 화면) */
+export function formatPreviousSummary(sets: ReadonlyArray<SetValue>, unit: WeightUnit): string {
+  const list = formatSetList(sets, unit)
+  return list === '' ? '처음 하는 종목이에요' : `지난번 ${list}`
 }
 
 /** 총 볼륨: 8,450kg */
