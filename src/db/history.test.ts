@@ -7,6 +7,7 @@ import {
   getHomeStats,
   getWeeklyBodyPartSets,
   listExercisesWithHistory,
+  listPersonalRecords,
   listWorkoutHistory,
 } from './history'
 
@@ -120,3 +121,26 @@ describe('부위별 주간 세트 수', () => {
   })
 })
 
+
+describe('종목별 최고 기록', () => {
+  it('추정 1RM 이 가장 큰 세트를 종목마다 하나씩, 최근 기록부터', async () => {
+    await doWorkout(1, MON - 7 * DAY, 60, 10) // 가슴·삼두 60×10 → 80
+    await doWorkout(2, MON - 5 * DAY, 40, 10) // 등·이두
+    await doWorkout(1, MON - 3 * DAY, 70, 5) // 70×5 → 81.7 이 더 큼
+
+    const prs = await listPersonalRecords(db)
+    const item = await db.routineItems.where('routineId').equals(1).first()
+    const first = prs.find((p) => p.exerciseId === item!.exerciseId)
+    expect(first).toMatchObject({ weightKg: 70, reps: 5, e1rmKg: 81.7 })
+    expect(prs[0].date).toBeGreaterThan(prs[prs.length - 1].date)
+    expect(new Set(prs.map((p) => p.exerciseId)).size).toBe(prs.length)
+  })
+
+  it('기록이 같으면 처음 세운 날짜를 남긴다', async () => {
+    const a = await doWorkout(1, MON - 7 * DAY, 60, 10)
+    await doWorkout(1, MON - 3 * DAY, 60, 10)
+    const prs = await listPersonalRecords(db)
+    const done = await db.workouts.get(a)
+    expect(prs.every((p) => p.date === done!.finishedAt)).toBe(true)
+  })
+})

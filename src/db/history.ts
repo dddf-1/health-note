@@ -2,7 +2,7 @@
 import type { HealthNoteDB } from './db'
 import { BODY_PART_LABELS } from './types'
 import type { BodyPart, Workout, WorkoutSet } from './types'
-import { bestE1RM, compareTrend, startOfWeek, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
+import { bestE1RM, compareTrend, estimate1RM, startOfWeek, topSetWeight, totalVolume, weeklyWorkoutDays } from '../domain/rules'
 import type { Trend } from '../domain/rules'
 import { getSettings } from './repo'
 
@@ -229,3 +229,40 @@ export async function getWeeklyBodyPartSets(db: HealthNoteDB, now = Date.now()):
   return [...counts.values()].sort((a, b) => order.indexOf(a.bodyPart) - order.indexOf(b.bodyPart))
 }
 
+export interface PersonalRecord {
+  exerciseId: number
+  name: string
+  weightKg: number
+  reps: number
+  e1rmKg: number
+  date: number
+}
+
+/** 성장 탭: 종목별 최고 기록 (추정 1RM 이 가장 큰 세트, 같으면 먼저 한 것). 최근에 세운 기록부터 */
+export async function listPersonalRecords(db: HealthNoteDB): Promise<PersonalRecord[]> {
+  const [workouts, exercises] = await Promise.all([doneWorkoutsDesc(db), db.exercises.toArray()])
+  const dateOf = new Map(workouts.map((w) => [w.id, w.finishedAt ?? w.startedAt]))
+  const sets = await db.workoutSets
+    .where('workoutId')
+    .anyOf([...dateOf.keys()])
+    .filter((s) => s.done)
+    .toArray()
+  const names = new Map(exercises.map((e) => [e.id, e.name]))
+  const best = new Map<number, PersonalRecord>()
+  for (const s of sets) {
+    const e1rmKg = estimate1RM(s.weightKg, s.reps)
+    if (e1rmKg === null || s.weightKg === null || s.reps === null) continue
+    const date = dateOf.get(s.workoutId) ?? 0
+    const cur = best.get(s.exerciseId)
+    if (cur && (cur.e1rmKg > e1rmKg || (cur.e1rmKg === e1rmKg && cur.date <= date))) continue
+    best.set(s.exerciseId, {
+      exerciseId: s.exerciseId,
+      name: names.get(s.exerciseId) ?? '알 수 없는 종목',
+      weightKg: s.weightKg,
+      reps: s.reps,
+      e1rmKg: Math.round(e1rmKg * 10) / 10,
+      date,
+    })
+  }
+  return [...best.values()].sort((a, b) => b.date - a.date)
+}

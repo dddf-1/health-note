@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BodyPartWeekCard } from '../components/BodyPartWeekCard'
+import { PersonalRecordsCard } from '../components/PersonalRecordsCard'
 import { db } from '../db/db'
 import { getExerciseProgress, listExercisesWithHistory } from '../db/history'
 import type { ProgressPoint } from '../db/history'
@@ -69,6 +70,13 @@ export function ProgressScreen() {
   return (
     <>
       <BodyPartWeekCard />
+      <PersonalRecordsCard
+        unit={unit}
+        onPick={(id) => {
+          setPickedId(id)
+          document.getElementById('exercise-pick')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }}
+      />
 
       <section className="card">
         <label className="label" htmlFor="exercise-pick">
