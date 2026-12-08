@@ -201,3 +201,39 @@ export function suggestNextWeight(
   }
   return { kind: 'keep', weightKg: top, targetReps }
 }
+
+// ── 원판 계산 ──────────────────────────────────────────
+
+/** 헬스장에서 흔한 원판 (표시 단위, 큰 것부터) */
+export const PLATES: Record<WeightUnit, number[]> = {
+  kg: [25, 20, 15, 10, 5, 2.5, 1.25],
+  lb: [45, 35, 25, 10, 5, 2.5],
+}
+
+export const BAR_OPTIONS: Record<WeightUnit, number[]> = {
+  kg: [20, 15, 10],
+  lb: [45, 35, 25],
+}
+
+export interface PlateLoad {
+  /** 한쪽에 끼울 원판 (큰 것부터) */
+  perSide: number[]
+  /** 원판으로 못 맞춘 나머지 (양쪽 합, 표시 단위). 0 이면 정확히 맞음 */
+  remainder: number
+}
+
+/** 목표 무게(바 포함, 표시 단위)를 만들려면 한쪽에 어떤 원판을 끼우는지. 바보다 가벼우면 null */
+export function platesPerSide(total: number, bar: number, unit: WeightUnit): PlateLoad | null {
+  if (!(total >= bar)) return null
+  // 소수 오차를 피하려고 0.01 단위 정수로 계산
+  let side = Math.round(((total - bar) / 2) * 100)
+  const perSide: number[] = []
+  for (const plate of PLATES[unit]) {
+    const p = Math.round(plate * 100)
+    while (side >= p) {
+      perSide.push(plate)
+      side -= p
+    }
+  }
+  return { perSide, remainder: (side * 2) / 100 }
+}

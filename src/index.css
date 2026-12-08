@@ -1219,3 +1219,52 @@ button {
   width: 100%;
   margin-top: 4px;
 }
+
+/* ── 운동: 원판 계산 ───────────────────── */
+
+.exercise-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plate-btn {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.plates {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 96px;
+  margin: 4px 0 12px;
+}
+
+.plate-bar {
+  width: 28px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--muted);
+}
+
+.plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.plate-warn {
+  margin: 0 0 12px;
+  color: var(--danger);
+  font-size: 0.875rem;
+}

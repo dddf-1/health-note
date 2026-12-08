@@ -17,6 +17,7 @@ import {
   topSetWeight,
   totalVolume,
   weeklyWorkoutDays,
+  platesPerSide,
 } from './rules'
 
 describe('입력 범위 (F-06)', () => {
@@ -196,5 +197,24 @@ describe('다음 무게 추천', () => {
     expect(suggestNextWeight(sets([null, 10], [0, 10]), 2.5, 'kg')).toBeNull()
     expect(suggestNextWeight([], 2.5, 'kg')).toBeNull()
     expect(suggestNextWeight(sets([500, 1]), 2.5, 'kg')?.kind).toBe('keep')
+  })
+})
+
+describe('원판 계산', () => {
+  it('바 20kg 으로 100kg: 한쪽 25+15', () => {
+    expect(platesPerSide(100, 20, 'kg')).toEqual({ perSide: [25, 15], remainder: 0 })
+  })
+  it('작은 원판까지 (67.5kg → 20+2.5+1.25)', () => {
+    expect(platesPerSide(67.5, 20, 'kg')).toEqual({ perSide: [20, 2.5, 1.25], remainder: 0 })
+  })
+  it('바만 들 때는 빈 목록, 바보다 가벼우면 null', () => {
+    expect(platesPerSide(20, 20, 'kg')).toEqual({ perSide: [], remainder: 0 })
+    expect(platesPerSide(15, 20, 'kg')).toBeNull()
+  })
+  it('원판으로 못 맞추면 나머지를 알려준다', () => {
+    expect(platesPerSide(21, 20, 'kg')).toEqual({ perSide: [], remainder: 1 })
+  })
+  it('lb: 225lb → 한쪽 45×2', () => {
+    expect(platesPerSide(225, 45, 'lb')).toEqual({ perSide: [45, 45], remainder: 0 })
   })
 })

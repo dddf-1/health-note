@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { SetRow } from '../components/SetRow'
+import { PlateSheet } from '../components/PlateSheet'
 import { RestTimerBar } from '../components/RestTimerBar'
 import { Sheet, Toast } from '../components/Sheet'
 import { db } from '../db/db'
@@ -85,6 +86,7 @@ export function WorkoutScreen(props: {
   const elapsed = useElapsed(view?.workout.startedAt)
   const rest = useRestTimer()
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [plate, setPlate] = useState<{ exerciseId: number; weightKg: number } | null>(null)
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useWakeLock(true)
@@ -181,7 +183,24 @@ export function WorkoutScreen(props: {
         const prev = previous.get(exerciseId) ?? []
         return (
           <section key={group[0].exerciseOrder} className="card exercise-card">
-            <h2 className="exercise-name">{exerciseNames.get(exerciseId) ?? '알 수 없는 종목'}</h2>
+            <div className="exercise-head">
+              <h2 className="exercise-name">{exerciseNames.get(exerciseId) ?? '알 수 없는 종목'}</h2>
+              {(() => {
+                // 다음에 할 세트(없으면 마지막 세트)의 무게로 원판 계산
+                const target = group.find((s) => !s.done && s.weightKg) ?? [...group].reverse().find((s) => s.weightKg)
+                if (!target?.weightKg) return null
+                const weightKg = target.weightKg
+                return (
+                  <button
+                    type="button"
+                    className="btn btn-small plate-btn"
+                    onClick={() => setPlate({ exerciseId, weightKg })}
+                  >
+                    원판
+                  </button>
+                )
+              })()}
+            </div>
             <p className="exercise-prev">{formatPreviousSummary(prev, unit)}</p>
             {(() => {
               const tip = suggestNextWeight(prev, settings.weightStep, unit)
@@ -259,6 +278,14 @@ export function WorkoutScreen(props: {
         <RestTimerBar timer={rest} />
       </div>
 
+      {plate && (
+        <PlateSheet
+          exerciseName={exerciseNames.get(plate.exerciseId) ?? ''}
+          weightKg={plate.weightKg}
+          unit={unit}
+          onClose={() => setPlate(null)}
+        />
+      )}
       {dialog === 'add-exercise' && (
         <ExercisePicker
           title="종목 추가"
