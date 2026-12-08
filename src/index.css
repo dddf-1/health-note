@@ -527,6 +527,34 @@ button {
   gap: 8px;
 }
 
+.history-list {
+  margin: 4px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-row:last-child {
+  border-bottom: none;
+}
+
+.history-date {
+  flex: none;
+  width: 3.5em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-sets {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 완료 요약 ─────────────────────────── */
 
 .summary-header {

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { SetRow } from '../components/SetRow'
+import { HistorySheet } from '../components/HistorySheet'
 import { NoteSheet } from '../components/NoteSheet'
 import { PlateSheet } from '../components/PlateSheet'
 import { RestTimerBar } from '../components/RestTimerBar'
@@ -95,6 +96,7 @@ export function WorkoutScreen(props: {
   const rest = useRestTimer(props.workoutId)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [noteFor, setNoteFor] = useState<number | null>(null)
+  const [historyFor, setHistoryFor] = useState<number | null>(null)
   /** ⋯ 메뉴를 연 종목 (exerciseOrder) */
   const [menuFor, setMenuFor] = useState<number | null>(null)
   const [plate, setPlate] = useState<{ exerciseId: number; weightKg: number } | null>(null)
@@ -318,6 +320,13 @@ export function WorkoutScreen(props: {
               message={doneCount > 0 ? `체크한 세트 ${doneCount}개가 있어요. 빼도 바로 되돌릴 수 있어요.` : undefined}
               actions={[
                 {
+                  label: '지난 기록 보기',
+                  onClick: () => {
+                    close()
+                    setHistoryFor(exerciseId)
+                  },
+                },
+                {
                   label: exerciseNotes.get(exerciseId) ? '메모 고치기' : '메모 쓰기',
                   onClick: () => {
                     close()
@@ -348,6 +357,14 @@ export function WorkoutScreen(props: {
             />
           )
         })()}
+      {historyFor !== null && (
+        <HistorySheet
+          exerciseId={historyFor}
+          exerciseName={exerciseNames.get(historyFor) ?? ''}
+          unit={unit}
+          onClose={() => setHistoryFor(null)}
+        />
+      )}
       {noteFor !== null && (
         <NoteSheet
           exerciseName={exerciseNames.get(noteFor) ?? ''}
